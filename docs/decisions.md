@@ -57,4 +57,17 @@ El dominio interno sigue usando `UserRole.ELDER` / `UserRole.FAMILY`.
 
 **Calendarios externos (futuro, opcional):** importar/sincronizar lectura desde el
 Calendar Provider de Google/Samsung como complemento, sin sustituir la fuente de
-verdad local de Acompaña. No entra en Sprint 2–3.
+verdad local de Acompaña. No entra en el alcance local principal.
+
+## 9. Seguridad y privacidad — Sprint 7
+
+- Android Backup se desactiva para evitar exportar datos personales y médicos.
+- El tráfico claro está deshabilitado; las funciones remotas deberán usar cifrado TLS.
+- Las alarmas, cámara/micrófono y notificaciones solicitan permisos solo cuando se usan.
+- No se incluyen credenciales Firebase ni claves privadas en el repositorio.
+- Los permisos de autogestión son datos locales hasta que exista un backend autorizado.
+- Las instrucciones médicas se muestran como datos de la pauta; Acompaña no recomienda dosis ni modifica tratamientos.
+
+## 10. Criterio de cierre Sprint 7
+
+El candidato se considera construido cuando pasan `./gradlew test lint :app:assembleDebug` y el APK se instala sin errores de manifiesto. Firebase, claves, cuentas reales y políticas remotas requieren configuración externa y no deben asumirse presentes por el estado del repositorio.

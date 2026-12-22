@@ -1,9 +1,12 @@
 package es.acompanha.feature.reminders
 
 import android.Manifest
+import android.app.AlarmManager
+import android.content.Intent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
@@ -61,6 +64,7 @@ fun ReminderManagementRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var notificationsGranted by remember { mutableStateOf(hasNotificationPermission(context)) }
+    val exactAlarmsGranted = remember(Build.VERSION.SDK_INT) { hasExactAlarmPermission(context) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) {
@@ -78,9 +82,15 @@ fun ReminderManagementRoute(
         editable = familyMode || state.canSelfManage,
         notificationsGranted = notificationsGranted,
         onBack = onBack,
+        exactAlarmsGranted = exactAlarmsGranted,
         onRequestNotifications = {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        },
+        onOpenExactAlarmSettings = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
             }
         },
         onCreate = viewModel::createReminder,
@@ -97,8 +107,10 @@ fun ReminderManagementScreen(
     state: ReminderUiState,
     editable: Boolean,
     notificationsGranted: Boolean,
+    exactAlarmsGranted: Boolean,
     onBack: () -> Unit,
     onRequestNotifications: () -> Unit,
+    onOpenExactAlarmSettings: () -> Unit,
     onCreate: () -> Unit,
     onEdit: (Reminder) -> Unit,
     onDelete: (Reminder) -> Unit,
@@ -119,6 +131,17 @@ fun ReminderManagementScreen(
             if (editable) TextButton(onClick = onCreate) { Text("Añadir") }
         }
         Text("Recordatorios", style = MaterialTheme.typography.headlineLarge)
+        if (!exactAlarmsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Las alarmas exactas están desactivadas. Acompaña usará una alarma aproximada hasta que se conceda el permiso.",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    TextButton(onClick = onOpenExactAlarmSettings) { Text("Abrir ajustes de alarmas") }
+                }
+            }
+        }
         if (!notificationsGranted) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -338,6 +361,10 @@ private fun recurrenceLabel(recurrence: RecurrenceType): String = when (recurren
     RecurrenceType.WEEKDAYS -> "Días concretos"
     RecurrenceType.MONTHLY -> "Cada mes"
 }
+
+private fun hasExactAlarmPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+        context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
 
 private fun hasNotificationPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

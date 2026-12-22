@@ -2,7 +2,7 @@
 
 Aplicación Android para ayudar a personas mayores a gestionar recordatorios, medicamentos, agenda e interacción por voz, con un perfil de familiar/cuidador sincronizado.
 
-**Estado actual:** Sprint 5 — voz local con reconocimiento, síntesis e interpretación segura de órdenes.
+**Estado actual:** Sprint 7 — calidad, seguridad, accesibilidad y documentación verificadas.
 
 El Sprint 6 mantiene una outbox Room y WorkManager para cambios offline. La vinculación puede representarse localmente con códigos; Cloud Firestore, autenticación y vínculos reales entre dispositivos requieren el proyecto Firebase externo. No se debe considerar activa la sincronización remota hasta incorporar el archivo de configuración y reglas de seguridad.
 
@@ -44,6 +44,7 @@ feature/family/      # Panel familiar
 feature/reminders/   # CRUD de recordatorios y recurrencias
 feature/activities/ # Medicamentos, agenda e historial
 feature/voice/       # Reconocimiento, síntesis e interpretación por voz
+core/sync/           # Outbox, WorkManager y preparación de sincronización remota
 ```
 
 ## Navegación
@@ -77,10 +78,19 @@ Ver [docs/decisions.md](docs/decisions.md).
 - Roles en UI: **«Soy el usuario»** / **«Soy el familiar»**.
 - Eventos y avisos son **propios de Acompaña** (AlarmManager + Room). No se modifica la app Reloj del sistema. La sincronización con calendarios externos queda como mejora futura opcional.
 
-## Alcance actual y siguientes sprints
+## Alcance actual
 
 El Sprint 3 programa alarmas locales offline mediante AlarmManager, recupera horarios al iniciar, reiniciar o cambiar la hora/zona horaria, y usa notificaciones propias de Acompaña. Android puede retrasar avisos según permisos, ahorro de batería o políticas del fabricante; no se garantiza la ejecución con el dispositivo apagado.
 
 El Sprint 5 permite consultar hoy/próxima actividad, confirmar una única toma pendiente y posponer una actividad mediante voz local. Las órdenes ambiguas no ejecutan cambios. La disponibilidad del reconocimiento depende del proveedor Android y puede requerir conexión.
 
-Siguiente: sincronización remota (Sprint 6) y calidad/preparación de producción (Sprint 7).
+Pendiente externo: proyecto Firebase, `google-services.json`, reglas Firestore y configuración de autenticación/FCM. Sin estos datos no existe sincronización remota real.
+
+## Comprobación Sprint 7
+
+- Suite de pruebas y build APK ejecutados.
+- Android Lint ejecutado sin errores.
+- Android Backup desactivado y tráfico claro deshabilitado.
+- Permisos de notificación, micrófono y alarmas exactas solicitados en contexto.
+- Botones principales con objetivos táctiles de al menos 56 dp y etiquetas semánticas.
+- WorkManager usa inicialización Hilt sin proveedor automático duplicado.
