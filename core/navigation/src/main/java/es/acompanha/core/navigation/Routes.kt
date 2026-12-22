@@ -16,6 +16,7 @@ object Routes {
     const val HISTORY = "history"
     const val VOICE = "voice"
     const val AUTONOMY_SETTINGS = "autonomy_settings"
+    const val FAMILY_LINK = "family_link"
 
     const val PLACEHOLDER_WITH_TITLE = "placeholder/{title}"
 

@@ -3,6 +3,7 @@ package es.acompanha.data.mapper
 import es.acompanha.core.common.UserRole
 import es.acompanha.data.local.entity.EventEntity
 import es.acompanha.data.local.entity.AutonomyPermissionsEntity
+import es.acompanha.data.local.entity.FamilyLinkEntity
 import es.acompanha.data.local.entity.FamilyGroupEntity
 import es.acompanha.data.local.entity.GroupMemberEntity
 import es.acompanha.data.local.entity.MedicationEntity
@@ -14,6 +15,8 @@ import es.acompanha.data.local.entity.SyncQueueEntity
 import es.acompanha.data.local.entity.UserEntity
 import es.acompanha.domain.model.Event
 import es.acompanha.domain.model.SelfManagementPermissions
+import es.acompanha.domain.model.FamilyLink
+import es.acompanha.domain.model.FamilyLinkStatus
 import es.acompanha.domain.model.FamilyGroup
 import es.acompanha.domain.model.GroupMember
 import es.acompanha.domain.model.HistoryAction
@@ -69,6 +72,24 @@ fun GroupMember.toEntity() = GroupMemberEntity(
     userId = userId,
     role = role.name,
     joinedAtEpochMillis = joinedAtEpochMillis,
+)
+
+fun FamilyLinkEntity.toDomain() = FamilyLink(
+    id = id,
+    elderUserId = elderUserId,
+    familyUserId = familyUserId,
+    inviteCode = inviteCode,
+    status = FamilyLinkStatus.valueOf(status),
+    createdAtEpochMillis = createdAtEpochMillis,
+)
+
+fun FamilyLink.toEntity() = FamilyLinkEntity(
+    id = id,
+    elderUserId = elderUserId,
+    familyUserId = familyUserId,
+    inviteCode = inviteCode,
+    status = status.name,
+    createdAtEpochMillis = createdAtEpochMillis,
 )
 
 fun AutonomyPermissionsEntity.toDomain() = SelfManagementPermissions(

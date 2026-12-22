@@ -1,6 +1,7 @@
 package es.acompanha.domain.repository
 
 import es.acompanha.domain.model.Event
+import es.acompanha.domain.model.FamilyLink
 import es.acompanha.domain.model.FamilyGroup
 import es.acompanha.domain.model.GroupMember
 import es.acompanha.domain.model.Medication
@@ -10,6 +11,7 @@ import es.acompanha.domain.model.OccurrenceStatus
 import es.acompanha.domain.model.Reminder
 import es.acompanha.domain.model.ReminderHistoryEntry
 import es.acompanha.domain.model.SelfManagementPermissions
+import es.acompanha.domain.model.SyncOperation
 import es.acompanha.domain.model.SyncQueueItem
 import es.acompanha.domain.model.User
 import kotlinx.coroutines.flow.Flow
@@ -75,8 +77,20 @@ interface HistoryRepository {
     suspend fun append(entry: ReminderHistoryEntry)
 }
 
+interface FamilyLinkRepository {
+    fun observeLinkForUser(ownerUserId: String): Flow<FamilyLink?>
+    suspend fun getByInviteCode(code: String): FamilyLink?
+    suspend fun upsert(link: FamilyLink)
+    suspend fun revoke(linkId: String)
+}
+
+interface SyncTransport {
+    suspend fun push(entityType: String, entityId: String, operation: SyncOperation, payloadJson: String): Result<Unit>
+}
+
 interface SyncQueueRepository {
     fun observePending(): Flow<List<SyncQueueItem>>
+    suspend fun getPending(): List<SyncQueueItem>
     suspend fun enqueue(item: SyncQueueItem)
     suspend fun remove(id: String)
     suspend fun incrementAttempts(id: String, error: String?)

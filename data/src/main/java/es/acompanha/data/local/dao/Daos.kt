@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import es.acompanha.data.local.entity.EventEntity
 import es.acompanha.data.local.entity.AutonomyPermissionsEntity
+import es.acompanha.data.local.entity.FamilyLinkEntity
 import es.acompanha.data.local.entity.FamilyGroupEntity
 import es.acompanha.data.local.entity.GroupMemberEntity
 import es.acompanha.data.local.entity.MedicationEntity
@@ -16,6 +17,21 @@ import es.acompanha.data.local.entity.ReminderHistoryEntity
 import es.acompanha.data.local.entity.SyncQueueEntity
 import es.acompanha.data.local.entity.UserEntity
 import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface FamilyLinkDao {
+    @Query("SELECT * FROM family_links WHERE elderUserId = :ownerUserId OR familyUserId = :ownerUserId ORDER BY createdAtEpochMillis DESC LIMIT 1")
+    fun observeForUser(ownerUserId: String): Flow<FamilyLinkEntity?>
+
+    @Query("SELECT * FROM family_links WHERE inviteCode = :code LIMIT 1")
+    suspend fun getByInviteCode(code: String): FamilyLinkEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: FamilyLinkEntity)
+
+    @Query("UPDATE family_links SET status = 'REVOKED' WHERE id = :linkId")
+    suspend fun revoke(linkId: String)
+}
 
 @Dao
 interface UserDao {

@@ -47,6 +47,16 @@ data class GroupMemberEntity(
     val joinedAtEpochMillis: Long,
 )
 
+@Entity(tableName = "family_links")
+data class FamilyLinkEntity(
+    @PrimaryKey val id: String,
+    val elderUserId: String,
+    val familyUserId: String,
+    @ColumnInfo(index = true) val inviteCode: String,
+    val status: String,
+    val createdAtEpochMillis: Long,
+)
+
 @Entity(tableName = "autonomy_permissions")
 data class AutonomyPermissionsEntity(
     @PrimaryKey val ownerUserId: String,

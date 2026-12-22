@@ -1,7 +1,10 @@
 package es.acompanha.data.repository
 
+import androidx.room.withTransaction
+import es.acompanha.data.local.AcompanhaDatabase
 import es.acompanha.data.local.dao.EventDao
 import es.acompanha.data.local.dao.AutonomyDao
+import es.acompanha.data.local.dao.FamilyLinkDao
 import es.acompanha.data.local.dao.FamilyDao
 import es.acompanha.data.local.dao.HistoryDao
 import es.acompanha.data.local.dao.MedicationDao
@@ -13,6 +16,7 @@ import es.acompanha.data.mapper.toDomain
 import es.acompanha.data.mapper.toEntity
 import es.acompanha.domain.model.Event
 import es.acompanha.domain.model.SelfManagementPermissions
+import es.acompanha.domain.model.FamilyLink
 import es.acompanha.domain.model.FamilyGroup
 import es.acompanha.domain.model.GroupMember
 import es.acompanha.domain.model.Medication
@@ -23,8 +27,10 @@ import es.acompanha.domain.model.Reminder
 import es.acompanha.domain.model.ReminderHistoryEntry
 import es.acompanha.domain.model.SyncQueueItem
 import es.acompanha.domain.model.User
+import es.acompanha.domain.model.SyncOperation
 import es.acompanha.domain.repository.EventRepository
 import es.acompanha.domain.repository.AutonomyRepository
+import es.acompanha.domain.repository.FamilyLinkRepository
 import es.acompanha.domain.repository.FamilyRepository
 import es.acompanha.domain.repository.HistoryRepository
 import es.acompanha.domain.repository.MedicationRepository
@@ -36,6 +42,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 
 @Singleton
 class UserRepositoryImpl @Inject constructor(
@@ -64,19 +71,75 @@ class FamilyRepositoryImpl @Inject constructor(
 @Singleton
 class AutonomyRepositoryImpl @Inject constructor(
     private val autonomyDao: AutonomyDao,
+    private val database: AcompanhaDatabase,
+    private val syncQueueDao: SyncQueueDao,
 ) : AutonomyRepository {
     override fun observe(ownerUserId: String): Flow<SelfManagementPermissions> =
         autonomyDao.observe(ownerUserId).map { entity ->
             entity?.toDomain() ?: SelfManagementPermissions(ownerUserId)
         }
 
-    override suspend fun update(permissions: SelfManagementPermissions) =
-        autonomyDao.upsert(permissions.toEntity())
+    override suspend fun update(permissions: SelfManagementPermissions) {
+        database.withTransaction {
+            autonomyDao.upsert(permissions.toEntity())
+            syncQueueDao.enqueueChange(
+                "autonomy_permissions",
+                permissions.ownerUserId,
+                SyncOperation.UPSERT,
+                permissions.toSyncJson(),
+            )
+        }
+    }
+}
+
+@Singleton
+class FamilyLinkRepositoryImpl @Inject constructor(
+    private val familyLinkDao: FamilyLinkDao,
+    private val database: AcompanhaDatabase,
+    private val syncQueueDao: SyncQueueDao,
+) : FamilyLinkRepository {
+    override fun observeLinkForUser(ownerUserId: String): Flow<FamilyLink?> =
+        familyLinkDao.observeForUser(ownerUserId).map { it?.toDomain() }
+
+    override suspend fun getByInviteCode(code: String): FamilyLink? =
+        familyLinkDao.getByInviteCode(code)?.toDomain()
+
+    override suspend fun upsert(link: FamilyLink) {
+        database.withTransaction {
+            familyLinkDao.upsert(link.toEntity())
+            syncQueueDao.enqueueChange(
+                "family_links",
+                link.id,
+                SyncOperation.UPSERT,
+                org.json.JSONObject()
+                    .put("id", link.id)
+                    .put("elderUserId", link.elderUserId)
+                    .put("familyUserId", link.familyUserId)
+                    .put("inviteCode", link.inviteCode)
+                    .put("status", link.status.name)
+                    .put("createdAtEpochMillis", link.createdAtEpochMillis),
+            )
+        }
+    }
+
+    override suspend fun revoke(linkId: String) {
+        database.withTransaction {
+            familyLinkDao.revoke(linkId)
+            syncQueueDao.enqueueChange(
+                "family_links",
+                linkId,
+                SyncOperation.DELETE,
+                deletedPayload(linkId),
+            )
+        }
+    }
 }
 
 @Singleton
 class ReminderRepositoryImpl @Inject constructor(
     private val reminderDao: ReminderDao,
+    private val database: AcompanhaDatabase,
+    private val syncQueueDao: SyncQueueDao,
 ) : ReminderRepository {
     override fun observeReminders(ownerUserId: String): Flow<List<Reminder>> =
         reminderDao.observeByOwner(ownerUserId).map { list -> list.map { it.toDomain() } }
@@ -86,14 +149,26 @@ class ReminderRepositoryImpl @Inject constructor(
     override suspend fun getActiveReminders(): List<Reminder> =
         reminderDao.getActive().map { it.toDomain() }
 
-    override suspend fun upsert(reminder: Reminder) = reminderDao.upsert(reminder.toEntity())
+    override suspend fun upsert(reminder: Reminder) {
+        database.withTransaction {
+            reminderDao.upsert(reminder.toEntity())
+            syncQueueDao.enqueueChange("reminders", reminder.id, SyncOperation.UPSERT, reminder.toSyncJson())
+        }
+    }
 
-    override suspend fun delete(id: String) = reminderDao.delete(id)
+    override suspend fun delete(id: String) {
+        database.withTransaction {
+            reminderDao.delete(id)
+            syncQueueDao.enqueueChange("reminders", id, SyncOperation.DELETE, deletedPayload(id))
+        }
+    }
 }
 
 @Singleton
 class MedicationRepositoryImpl @Inject constructor(
     private val medicationDao: MedicationDao,
+    private val database: AcompanhaDatabase,
+    private val syncQueueDao: SyncQueueDao,
 ) : MedicationRepository {
     override fun observeMedications(ownerUserId: String): Flow<List<Medication>> =
         medicationDao.observeByOwner(ownerUserId).map { list -> list.map { it.toDomain() } }
@@ -103,14 +178,32 @@ class MedicationRepositoryImpl @Inject constructor(
     override suspend fun getActiveMedications(): List<Medication> =
         medicationDao.getActive().map { it.toDomain() }
 
-    override suspend fun upsertMedication(medication: Medication) =
-        medicationDao.upsert(medication.toEntity())
+    override suspend fun upsertMedication(medication: Medication) {
+        database.withTransaction {
+            medicationDao.upsert(medication.toEntity())
+        }
+    }
 
-    override suspend fun deleteMedication(id: String) = medicationDao.delete(id)
+    override suspend fun deleteMedication(id: String) {
+        database.withTransaction {
+            medicationDao.delete(id)
+            syncQueueDao.enqueueChange("medications", id, SyncOperation.DELETE, deletedPayload(id))
+        }
+    }
 
     override suspend fun replaceSchedules(medicationId: String, schedules: List<MedicationSchedule>) {
-        medicationDao.deleteSchedules(medicationId)
-        medicationDao.upsertSchedules(schedules.map { it.toEntity() })
+        database.withTransaction {
+            medicationDao.deleteSchedules(medicationId)
+            medicationDao.upsertSchedules(schedules.map { it.toEntity() })
+            medicationDao.getById(medicationId)?.toDomain()?.let { medication ->
+                syncQueueDao.enqueueChange(
+                    "medications",
+                    medicationId,
+                    SyncOperation.UPSERT,
+                    medication.toSyncJson(schedules),
+                )
+            }
+        }
     }
 
     override suspend fun getSchedules(medicationId: String): List<MedicationSchedule> =
@@ -121,6 +214,8 @@ class MedicationRepositoryImpl @Inject constructor(
 @Singleton
 class EventRepositoryImpl @Inject constructor(
     private val eventDao: EventDao,
+    private val database: AcompanhaDatabase,
+    private val syncQueueDao: SyncQueueDao,
 ) : EventRepository {
     override fun observeEvents(ownerUserId: String): Flow<List<Event>> =
         eventDao.observeByOwner(ownerUserId).map { list -> list.map { it.toDomain() } }
@@ -129,14 +224,26 @@ class EventRepositoryImpl @Inject constructor(
 
     override suspend fun getActiveEvents(): List<Event> = eventDao.getActive().map { it.toDomain() }
 
-    override suspend fun upsert(event: Event) = eventDao.upsert(event.toEntity())
+    override suspend fun upsert(event: Event) {
+        database.withTransaction {
+            eventDao.upsert(event.toEntity())
+            syncQueueDao.enqueueChange("events", event.id, SyncOperation.UPSERT, event.toSyncJson())
+        }
+    }
 
-    override suspend fun delete(id: String) = eventDao.delete(id)
+    override suspend fun delete(id: String) {
+        database.withTransaction {
+            eventDao.delete(id)
+            syncQueueDao.enqueueChange("events", id, SyncOperation.DELETE, deletedPayload(id))
+        }
+    }
 }
 
 @Singleton
 class OccurrenceRepositoryImpl @Inject constructor(
     private val occurrenceDao: OccurrenceDao,
+    private val database: AcompanhaDatabase,
+    private val syncQueueDao: SyncQueueDao,
 ) : OccurrenceRepository {
     override fun observeForDay(
         ownerUserId: String,
@@ -157,7 +264,17 @@ class OccurrenceRepositoryImpl @Inject constructor(
     override suspend fun getOpenBySource(sourceId: String): List<Occurrence> =
         occurrenceDao.getOpenBySource(sourceId).map { it.toDomain() }
 
-    override suspend fun upsert(occurrence: Occurrence) = occurrenceDao.upsert(occurrence.toEntity())
+    override suspend fun upsert(occurrence: Occurrence) {
+        database.withTransaction {
+            occurrenceDao.upsert(occurrence.toEntity())
+            syncQueueDao.enqueueChange(
+                "occurrences",
+                occurrence.id,
+                SyncOperation.UPSERT,
+                occurrence.toSyncJson(),
+            )
+        }
+    }
 
     override suspend fun upsertAll(occurrences: List<Occurrence>) =
         occurrenceDao.upsertAll(occurrences.map { it.toEntity() })
@@ -166,7 +283,19 @@ class OccurrenceRepositoryImpl @Inject constructor(
         id: String,
         status: OccurrenceStatus,
         completedAtEpochMillis: Long?,
-    ) = occurrenceDao.updateStatus(id, status.name, completedAtEpochMillis)
+    ) {
+        database.withTransaction {
+            occurrenceDao.updateStatus(id, status.name, completedAtEpochMillis)
+            occurrenceDao.getById(id)?.toDomain()?.let { occurrence ->
+                syncQueueDao.enqueueChange(
+                    "occurrences",
+                    id,
+                    SyncOperation.UPSERT,
+                    occurrence.toSyncJson(),
+                )
+            }
+        }
+    }
 
     override suspend fun deleteBySource(sourceId: String) = occurrenceDao.deleteBySource(sourceId)
 
@@ -177,11 +306,18 @@ class OccurrenceRepositoryImpl @Inject constructor(
 @Singleton
 class HistoryRepositoryImpl @Inject constructor(
     private val historyDao: HistoryDao,
+    private val database: AcompanhaDatabase,
+    private val syncQueueDao: SyncQueueDao,
 ) : HistoryRepository {
     override fun observeHistory(limit: Int): Flow<List<ReminderHistoryEntry>> =
         historyDao.observe(limit).map { list -> list.map { it.toDomain() } }
 
-    override suspend fun append(entry: ReminderHistoryEntry) = historyDao.insert(entry.toEntity())
+    override suspend fun append(entry: ReminderHistoryEntry) {
+        database.withTransaction {
+            historyDao.insert(entry.toEntity())
+            syncQueueDao.enqueueChange("history", entry.id, SyncOperation.UPSERT, entry.toSyncJson())
+        }
+    }
 }
 
 @Singleton
@@ -190,6 +326,9 @@ class SyncQueueRepositoryImpl @Inject constructor(
 ) : SyncQueueRepository {
     override fun observePending(): Flow<List<SyncQueueItem>> =
         syncQueueDao.observePending().map { list -> list.map { it.toDomain() } }
+
+    override suspend fun getPending(): List<SyncQueueItem> =
+        syncQueueDao.observePending().map { list -> list.map { it.toDomain() } }.first().toList()
 
     override suspend fun enqueue(item: SyncQueueItem) = syncQueueDao.enqueue(item.toEntity())
 

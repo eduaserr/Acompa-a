@@ -149,6 +149,21 @@ data class ReminderHistoryEntry(
     val createdAtEpochMillis: Long,
 )
 
+data class FamilyLink(
+    val id: String,
+    val elderUserId: String,
+    val familyUserId: String,
+    val inviteCode: String,
+    val status: FamilyLinkStatus,
+    val createdAtEpochMillis: Long,
+)
+
+enum class FamilyLinkStatus {
+    PENDING,
+    ACCEPTED,
+    REVOKED,
+}
+
 data class SyncQueueItem(
     val id: String,
     val entityType: String,

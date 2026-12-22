@@ -15,6 +15,7 @@ import es.acompanha.core.navigation.PlaceholderScreen
 import es.acompanha.core.navigation.Routes
 import es.acompanha.feature.family.FamilyHomeRoute
 import es.acompanha.feature.family.AutonomySettingsRoute
+import es.acompanha.feature.family.FamilyLinkRoute
 import es.acompanha.feature.activities.CalendarManagementRoute
 import es.acompanha.feature.activities.HistoryRoute
 import es.acompanha.feature.activities.MedicationManagementRoute
@@ -101,7 +102,7 @@ fun AcompanhaNavHost(
                     navController.navigate(Routes.AUTONOMY_SETTINGS)
                 },
                 onOpenLink = {
-                    navController.navigate(Routes.placeholder("Vincular persona"))
+                    navController.navigate(Routes.FAMILY_LINK)
                 },
                 onChangeRole = {
                     profilePreferences.edit().remove("role").apply()
@@ -121,6 +122,10 @@ fun AcompanhaNavHost(
                 familyMode = entry.arguments?.getBoolean("familyMode") ?: false,
                 onBack = { navController.popBackStack() },
             )
+        }
+
+        composable(Routes.FAMILY_LINK) {
+            FamilyLinkRoute(onBack = { navController.popBackStack() })
         }
 
         composable(Routes.AUTONOMY_SETTINGS) {

@@ -4,6 +4,8 @@ Aplicación Android para ayudar a personas mayores a gestionar recordatorios, me
 
 **Estado actual:** Sprint 5 — voz local con reconocimiento, síntesis e interpretación segura de órdenes.
 
+El Sprint 6 mantiene una outbox Room y WorkManager para cambios offline. La vinculación puede representarse localmente con códigos; Cloud Firestore, autenticación y vínculos reales entre dispositivos requieren el proyecto Firebase externo. No se debe considerar activa la sincronización remota hasta incorporar el archivo de configuración y reglas de seguridad.
+
 El familiar puede habilitar por separado la autogestión del usuario para recordatorios, medicamentos y agenda. La selección de perfil se recuerda en el dispositivo y solo vuelve a aparecer al cambiar de perfil. Estas preferencias y los datos de actividad son locales por ahora; la edición sincronizada entre dispositivos queda para el Sprint 6.
 
 ## Requisitos

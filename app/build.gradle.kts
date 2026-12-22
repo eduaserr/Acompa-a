@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "0.5.1-sprint5"
+        versionName = "0.6.0-sprint6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -61,6 +61,10 @@ dependencies {
     implementation(project(":feature:activities"))
     implementation(project(":feature:voice"))
     implementation(project(":core:scheduler"))
+    implementation(project(":core:sync"))
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

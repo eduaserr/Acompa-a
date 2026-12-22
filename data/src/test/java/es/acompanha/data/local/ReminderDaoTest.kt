@@ -7,8 +7,10 @@ import es.acompanha.data.local.entity.ReminderEntity
 import es.acompanha.data.local.entity.MedicationEntity
 import es.acompanha.data.local.entity.MedicationScheduleEntity
 import es.acompanha.data.local.entity.UserEntity
+import es.acompanha.data.repository.ReminderRepositoryImpl
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -101,5 +103,41 @@ class ReminderDaoTest {
 
         assertEquals(listOf("med-1"), dao.getActive().map { it.id })
         assertEquals(listOf(600), dao.getSchedules("med-1").map { it.timeMinutesFromMidnight })
+    }
+
+    @Test
+    fun reminderMutationAndOutboxAreCommittedTogetherAndLatestOperationWins() = runBlocking {
+        database.userDao().upsert(UserEntity("elder", "Usuario", "ELDER", 1))
+        val repository = ReminderRepositoryImpl(
+            database.reminderDao(),
+            database,
+            database.syncQueueDao(),
+        )
+        val reminder = es.acompanha.domain.model.Reminder(
+            id = "r-sync",
+            ownerUserId = "elder",
+            groupId = null,
+            title = "Llamar a Ana",
+            description = null,
+            scheduledAtEpochMillis = 2_000,
+            recurrence = es.acompanha.domain.model.RecurrenceType.ONCE,
+            weekDaysMask = 0,
+            soundKey = null,
+            isActive = true,
+            createdAtEpochMillis = 1,
+            updatedAtEpochMillis = 1,
+            version = 1,
+        )
+
+        repository.upsert(reminder)
+        val upsert = database.syncQueueDao().observePending().first().single()
+        assertEquals("UPSERT", upsert.operation)
+        assertEquals("Llamar a Ana", JSONObject(upsert.payloadJson).getString("title"))
+
+        repository.delete(reminder.id)
+        val delete = database.syncQueueDao().observePending().first().single()
+        assertEquals(upsert.id, delete.id)
+        assertEquals("DELETE", delete.operation)
+        assertEquals("r-sync", JSONObject(delete.payloadJson).getString("id"))
     }
 }

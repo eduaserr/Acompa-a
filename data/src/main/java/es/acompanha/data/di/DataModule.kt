@@ -13,6 +13,7 @@ import dagger.hilt.components.SingletonComponent
 import es.acompanha.data.local.AcompanhaDatabase
 import es.acompanha.data.local.dao.EventDao
 import es.acompanha.data.local.dao.AutonomyDao
+import es.acompanha.data.local.dao.FamilyLinkDao
 import es.acompanha.data.local.dao.FamilyDao
 import es.acompanha.data.local.dao.HistoryDao
 import es.acompanha.data.local.dao.MedicationDao
@@ -22,6 +23,7 @@ import es.acompanha.data.local.dao.SyncQueueDao
 import es.acompanha.data.local.dao.UserDao
 import es.acompanha.data.repository.EventRepositoryImpl
 import es.acompanha.data.repository.AutonomyRepositoryImpl
+import es.acompanha.data.repository.FamilyLinkRepositoryImpl
 import es.acompanha.data.repository.FamilyRepositoryImpl
 import es.acompanha.data.repository.HistoryRepositoryImpl
 import es.acompanha.data.repository.MedicationRepositoryImpl
@@ -31,6 +33,7 @@ import es.acompanha.data.repository.SyncQueueRepositoryImpl
 import es.acompanha.data.repository.UserRepositoryImpl
 import es.acompanha.domain.repository.EventRepository
 import es.acompanha.domain.repository.AutonomyRepository
+import es.acompanha.domain.repository.FamilyLinkRepository
 import es.acompanha.domain.repository.FamilyRepository
 import es.acompanha.domain.repository.HistoryRepository
 import es.acompanha.domain.repository.MedicationRepository
@@ -41,6 +44,10 @@ import es.acompanha.domain.repository.UserRepository
 import es.acompanha.domain.usecase.ConfirmOccurrenceUseCase
 import es.acompanha.domain.usecase.ObserveSelfManagementPermissionsUseCase
 import es.acompanha.domain.usecase.UpdateSelfManagementPermissionsUseCase
+import es.acompanha.domain.usecase.AcceptFamilyLinkUseCase
+import es.acompanha.domain.usecase.CreateFamilyLinkUseCase
+import es.acompanha.domain.usecase.ObserveFamilyLinkUseCase
+import es.acompanha.domain.usecase.RevokeFamilyLinkUseCase
 import es.acompanha.domain.usecase.CreateUserUseCase
 import es.acompanha.domain.usecase.DeleteEventUseCase
 import es.acompanha.domain.usecase.DeleteMedicationUseCase
@@ -79,6 +86,22 @@ object DatabaseModule {
         }
     }
 
+    private val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS family_links (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    elderUserId TEXT NOT NULL,
+                    familyUserId TEXT NOT NULL,
+                    inviteCode TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    createdAtEpochMillis INTEGER NOT NULL
+                )""".trimIndent(),
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_family_links_inviteCode ON family_links(inviteCode)")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AcompanhaDatabase =
@@ -86,12 +109,13 @@ object DatabaseModule {
             context,
             AcompanhaDatabase::class.java,
             "acompanha.db",
-        ).addMigrations(MIGRATION_1_2)
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 
     @Provides fun provideUserDao(db: AcompanhaDatabase): UserDao = db.userDao()
     @Provides fun provideFamilyDao(db: AcompanhaDatabase): FamilyDao = db.familyDao()
+    @Provides fun provideFamilyLinkDao(db: AcompanhaDatabase): FamilyLinkDao = db.familyLinkDao()
     @Provides fun provideAutonomyDao(db: AcompanhaDatabase): AutonomyDao = db.autonomyDao()
     @Provides fun provideReminderDao(db: AcompanhaDatabase): ReminderDao = db.reminderDao()
     @Provides fun provideMedicationDao(db: AcompanhaDatabase): MedicationDao = db.medicationDao()
@@ -110,6 +134,9 @@ abstract class RepositoryModule {
 
     @Binds @Singleton
     abstract fun bindFamilyRepository(impl: FamilyRepositoryImpl): FamilyRepository
+
+    @Binds @Singleton
+    abstract fun bindFamilyLinkRepository(impl: FamilyLinkRepositoryImpl): FamilyLinkRepository
 
     @Binds @Singleton
     abstract fun bindAutonomyRepository(impl: AutonomyRepositoryImpl): AutonomyRepository
@@ -136,6 +163,18 @@ abstract class RepositoryModule {
 @Module
 @InstallIn(SingletonComponent::class)
 object UseCaseModule {
+
+    @Provides
+    fun provideObserveFamilyLink(repo: FamilyLinkRepository) = ObserveFamilyLinkUseCase(repo)
+
+    @Provides
+    fun provideCreateFamilyLink(repo: FamilyLinkRepository) = CreateFamilyLinkUseCase(repo)
+
+    @Provides
+    fun provideAcceptFamilyLink(repo: FamilyLinkRepository) = AcceptFamilyLinkUseCase(repo)
+
+    @Provides
+    fun provideRevokeFamilyLink(repo: FamilyLinkRepository) = RevokeFamilyLinkUseCase(repo)
 
     @Provides
     fun provideObserveUsers(repo: UserRepository) = ObserveUsersUseCase(repo)
