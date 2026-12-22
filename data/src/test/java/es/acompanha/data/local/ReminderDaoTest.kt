@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import es.acompanha.data.local.entity.ReminderEntity
+import es.acompanha.data.local.entity.MedicationEntity
+import es.acompanha.data.local.entity.MedicationScheduleEntity
 import es.acompanha.data.local.entity.UserEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -63,5 +65,41 @@ class ReminderDaoTest {
         val reminders = database.reminderDao().observeByOwner("u1").first()
         assertEquals(1, reminders.size)
         assertEquals("Tomar pastilla", reminders.first().title)
+    }
+
+    @Test
+    fun medicationSchedulesCanBeReplacedAndActiveMedicationQueried() = runBlocking {
+        database.userDao().upsert(
+            UserEntity("elder", "Usuario", "ELDER", 1),
+        )
+        database.medicationDao().upsert(
+            MedicationEntity(
+                id = "med-1",
+                ownerUserId = "elder",
+                groupId = null,
+                name = "Vitamina",
+                description = null,
+                instructions = "Con agua",
+                startDateEpochDay = 20_000,
+                endDateEpochDay = null,
+                isActive = true,
+                createdAtEpochMillis = 1,
+                updatedAtEpochMillis = 1,
+                version = 1,
+            ),
+        )
+        val dao = database.medicationDao()
+        dao.upsertSchedules(
+            listOf(
+                MedicationScheduleEntity("s1", "med-1", 540, 127, true),
+                MedicationScheduleEntity("s2", "med-1", 1_200, 127, true),
+            ),
+        )
+
+        dao.deleteSchedules("med-1")
+        dao.upsertSchedules(listOf(MedicationScheduleEntity("s3", "med-1", 600, 62, true)))
+
+        assertEquals(listOf("med-1"), dao.getActive().map { it.id })
+        assertEquals(listOf(600), dao.getSchedules("med-1").map { it.timeMinutesFromMidnight })
     }
 }

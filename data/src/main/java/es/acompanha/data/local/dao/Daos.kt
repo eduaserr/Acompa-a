@@ -66,6 +66,9 @@ interface MedicationDao {
     @Query("SELECT * FROM medications WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): MedicationEntity?
 
+    @Query("SELECT * FROM medications WHERE isActive = 1")
+    suspend fun getActive(): List<MedicationEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: MedicationEntity)
 
@@ -75,11 +78,17 @@ interface MedicationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSchedule(entity: MedicationScheduleEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSchedules(entities: List<MedicationScheduleEntity>)
+
     @Query("SELECT * FROM medication_schedules WHERE medicationId = :medicationId")
     suspend fun getSchedules(medicationId: String): List<MedicationScheduleEntity>
 
     @Query("DELETE FROM medication_schedules WHERE id = :id")
     suspend fun deleteSchedule(id: String)
+
+    @Query("DELETE FROM medication_schedules WHERE medicationId = :medicationId")
+    suspend fun deleteSchedules(medicationId: String)
 }
 
 @Dao
@@ -89,6 +98,9 @@ interface EventDao {
 
     @Query("SELECT * FROM events WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): EventEntity?
+
+    @Query("SELECT * FROM events WHERE isActive = 1")
+    suspend fun getActive(): List<EventEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: EventEntity)
@@ -139,14 +151,14 @@ interface OccurrenceDao {
     )
     suspend fun getSchedulable(fromEpochMillis: Long): List<OccurrenceEntity>
 
-        @Query(
-                """
-                SELECT * FROM occurrences
-                WHERE sourceId = :sourceId
-                    AND status IN ('PENDING', 'DUE', 'SNOOZED')
-                """,
-        )
-        suspend fun getOpenBySource(sourceId: String): List<OccurrenceEntity>
+    @Query(
+        """
+        SELECT * FROM occurrences
+        WHERE sourceId = :sourceId
+          AND status IN ('PENDING', 'DUE', 'SNOOZED')
+        """,
+    )
+    suspend fun getOpenBySource(sourceId: String): List<OccurrenceEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: OccurrenceEntity)
@@ -170,11 +182,11 @@ interface OccurrenceDao {
         """
         DELETE FROM occurrences
         WHERE sourceId = :sourceId
-                    AND status IN ('PENDING', 'DUE', 'SNOOZED')
-                    AND scheduledAtEpochMillis >= :fromEpochMillis
+          AND status IN ('PENDING', 'DUE', 'SNOOZED')
+          AND scheduledAtEpochMillis >= :fromEpochMillis
         """,
     )
-        suspend fun deleteOpenBySource(sourceId: String, fromEpochMillis: Long)
+    suspend fun deleteOpenBySource(sourceId: String, fromEpochMillis: Long)
 }
 
 @Dao

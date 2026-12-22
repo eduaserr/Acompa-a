@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "0.3.0-sprint3"
+        versionName = "0.4.0-sprint4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -58,6 +58,7 @@ dependencies {
     implementation(project(":feature:home"))
     implementation(project(":feature:family"))
     implementation(project(":feature:reminders"))
+    implementation(project(":feature:activities"))
     implementation(project(":core:scheduler"))
 
     implementation(libs.androidx.core.ktx)

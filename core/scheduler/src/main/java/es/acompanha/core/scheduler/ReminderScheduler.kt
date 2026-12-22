@@ -10,7 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import es.acompanha.core.notifications.ReminderNotifier
 import es.acompanha.domain.model.Occurrence
 import es.acompanha.domain.repository.OccurrenceRepository
-import es.acompanha.domain.usecase.RescheduleAllRemindersUseCase
+import es.acompanha.domain.usecase.RescheduleAllActivitiesUseCase
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,7 +18,7 @@ import javax.inject.Singleton
 class ReminderScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val occurrenceRepository: OccurrenceRepository,
-    private val rescheduleAllReminders: RescheduleAllRemindersUseCase,
+    private val rescheduleAllActivities: RescheduleAllActivitiesUseCase,
     private val reminderNotifier: ReminderNotifier,
 ) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
@@ -29,7 +29,7 @@ class ReminderScheduler @Inject constructor(
      */
     suspend fun refreshAll() {
         cancelScheduledFromNow()
-        rescheduleAllReminders()
+        rescheduleAllActivities()
         schedulePendingFromNow()
     }
 

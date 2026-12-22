@@ -35,16 +35,23 @@ import es.acompanha.domain.repository.SyncQueueRepository
 import es.acompanha.domain.repository.UserRepository
 import es.acompanha.domain.usecase.ConfirmOccurrenceUseCase
 import es.acompanha.domain.usecase.CreateUserUseCase
+import es.acompanha.domain.usecase.DeleteEventUseCase
+import es.acompanha.domain.usecase.DeleteMedicationUseCase
 import es.acompanha.domain.usecase.DeleteReminderUseCase
 import es.acompanha.domain.usecase.EnsureLocalUserUseCase
 import es.acompanha.domain.usecase.GetReminderUseCase
 import es.acompanha.domain.usecase.MarkOccurrenceDueUseCase
+import es.acompanha.domain.usecase.ObserveEventsUseCase
+import es.acompanha.domain.usecase.ObserveMedicationsUseCase
 import es.acompanha.domain.usecase.ObserveNextOccurrenceUseCase
 import es.acompanha.domain.usecase.ObserveRemindersUseCase
 import es.acompanha.domain.usecase.ObserveTodayOccurrencesUseCase
 import es.acompanha.domain.usecase.ObserveUsersUseCase
 import es.acompanha.domain.usecase.RescheduleAllRemindersUseCase
+import es.acompanha.domain.usecase.RescheduleAllActivitiesUseCase
 import es.acompanha.domain.usecase.SnoozeOccurrenceUseCase
+import es.acompanha.domain.usecase.UpsertEventUseCase
+import es.acompanha.domain.usecase.UpsertMedicationUseCase
 import es.acompanha.domain.usecase.UpsertReminderUseCase
 import javax.inject.Singleton
 
@@ -118,6 +125,12 @@ object UseCaseModule {
     fun provideObserveReminders(repo: ReminderRepository) = ObserveRemindersUseCase(repo)
 
     @Provides
+    fun provideObserveMedications(repo: MedicationRepository) = ObserveMedicationsUseCase(repo)
+
+    @Provides
+    fun provideObserveEvents(repo: EventRepository) = ObserveEventsUseCase(repo)
+
+    @Provides
     fun provideGetReminder(repo: ReminderRepository) = GetReminderUseCase(repo)
 
     @Provides
@@ -167,4 +180,45 @@ object UseCaseModule {
         reminderRepository: ReminderRepository,
         occurrenceRepository: OccurrenceRepository,
     ) = RescheduleAllRemindersUseCase(reminderRepository, occurrenceRepository)
+
+    @Provides
+    fun provideUpsertMedication(
+        medicationRepository: MedicationRepository,
+        occurrenceRepository: OccurrenceRepository,
+        historyRepository: HistoryRepository,
+    ) = UpsertMedicationUseCase(medicationRepository, occurrenceRepository, historyRepository)
+
+    @Provides
+    fun provideDeleteMedication(
+        medicationRepository: MedicationRepository,
+        occurrenceRepository: OccurrenceRepository,
+        historyRepository: HistoryRepository,
+    ) = DeleteMedicationUseCase(medicationRepository, occurrenceRepository, historyRepository)
+
+    @Provides
+    fun provideUpsertEvent(
+        eventRepository: EventRepository,
+        occurrenceRepository: OccurrenceRepository,
+        historyRepository: HistoryRepository,
+    ) = UpsertEventUseCase(eventRepository, occurrenceRepository, historyRepository)
+
+    @Provides
+    fun provideDeleteEvent(
+        eventRepository: EventRepository,
+        occurrenceRepository: OccurrenceRepository,
+        historyRepository: HistoryRepository,
+    ) = DeleteEventUseCase(eventRepository, occurrenceRepository, historyRepository)
+
+    @Provides
+    fun provideRescheduleAllActivities(
+        rescheduleReminders: RescheduleAllRemindersUseCase,
+        medicationRepository: MedicationRepository,
+        eventRepository: EventRepository,
+        occurrenceRepository: OccurrenceRepository,
+    ) = RescheduleAllActivitiesUseCase(
+        rescheduleReminders,
+        medicationRepository,
+        eventRepository,
+        occurrenceRepository,
+    )
 }

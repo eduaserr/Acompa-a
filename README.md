@@ -2,7 +2,7 @@
 
 Aplicación Android para ayudar a personas mayores a gestionar recordatorios, medicamentos, agenda e interacción por voz, con un perfil de familiar/cuidador sincronizado.
 
-**Estado actual:** Sprint 3 — recordatorios locales con recurrencias, notificaciones y recuperación de alarmas.
+**Estado actual:** Sprint 4 — recordatorios, medicamentos y agenda offline-first con alarmas locales e historial.
 
 ## Requisitos
 
@@ -38,15 +38,18 @@ data/                # Room, DAOs, mappers, implementaciones + Hilt
 feature/home/        # Home del usuario
 feature/family/      # Panel familiar
 feature/reminders/   # CRUD de recordatorios y recurrencias
+feature/activities/ # Medicamentos, agenda e historial
 ```
 
 ## Navegación
 
 1. Selección de perfil → Persona mayor | Familiar
 2. Home elder: saludo, fecha, próximo recordatorio (placeholder), accesos
-3. Home family: resumen diario y acceso a la gestión de recordatorios
-4. Recordatorios: crear, editar, eliminar y configurar recurrencias
-5. Las notificaciones permiten confirmar o posponer una ocurrencia
+3. Home family: resumen diario y accesos de administración
+4. Recordatorios: CRUD y recurrencias con notificaciones confirmables/posponibles
+5. Medicamentos: horarios, días de administración, fechas y confirmación de tomas
+6. Agenda: eventos recurrentes y avisos anticipados
+7. Historial: acciones de programación, avisos, confirmación y cambios
 
 ## Stack
 
@@ -73,4 +76,4 @@ Ver [docs/decisions.md](docs/decisions.md).
 
 El Sprint 3 programa alarmas locales offline mediante AlarmManager, recupera horarios al iniciar, reiniciar o cambiar la hora/zona horaria, y usa notificaciones propias de Acompaña. Android puede retrasar avisos según permisos, ahorro de batería o políticas del fabricante; no se garantiza la ejecución con el dispositivo apagado.
 
-Siguiente: medicamentos y agenda (Sprint 4), voz (Sprint 5), sincronización remota (Sprint 6) y calidad/preparación de producción (Sprint 7).
+Siguiente: voz (Sprint 5), sincronización remota (Sprint 6) y calidad/preparación de producción (Sprint 7).

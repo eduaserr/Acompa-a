@@ -11,8 +11,15 @@ object Routes {
     const val ELDER_HOME = "elder_home"
     const val FAMILY_HOME = "family_home"
     const val REMINDERS = "reminders"
+    const val MEDICATIONS = "medications/{editable}"
+    const val CALENDAR = "calendar/{editable}"
+    const val HISTORY = "history"
 
     const val PLACEHOLDER_WITH_TITLE = "placeholder/{title}"
+
+    fun medications(editable: Boolean): String = "medications/$editable"
+
+    fun calendar(editable: Boolean): String = "calendar/$editable"
 
     fun placeholder(title: String): String = "placeholder/${Uri.encode(title)}"
 }

@@ -36,16 +36,17 @@ interface ReminderRepository {
 interface MedicationRepository {
     fun observeMedications(ownerUserId: String): Flow<List<Medication>>
     suspend fun getMedication(id: String): Medication?
+    suspend fun getActiveMedications(): List<Medication>
     suspend fun upsertMedication(medication: Medication)
     suspend fun deleteMedication(id: String)
-    suspend fun upsertSchedule(schedule: MedicationSchedule)
+    suspend fun replaceSchedules(medicationId: String, schedules: List<MedicationSchedule>)
     suspend fun getSchedules(medicationId: String): List<MedicationSchedule>
-    suspend fun deleteSchedule(id: String)
 }
 
 interface EventRepository {
     fun observeEvents(ownerUserId: String): Flow<List<Event>>
     suspend fun getEvent(id: String): Event?
+    suspend fun getActiveEvents(): List<Event>
     suspend fun upsert(event: Event)
     suspend fun delete(id: String)
 }

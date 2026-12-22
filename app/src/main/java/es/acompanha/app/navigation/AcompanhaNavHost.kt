@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -12,6 +13,9 @@ import es.acompanha.app.ui.RoleSelectScreen
 import es.acompanha.core.navigation.PlaceholderScreen
 import es.acompanha.core.navigation.Routes
 import es.acompanha.feature.family.FamilyHomeRoute
+import es.acompanha.feature.activities.CalendarManagementRoute
+import es.acompanha.feature.activities.HistoryRoute
+import es.acompanha.feature.activities.MedicationManagementRoute
 import es.acompanha.feature.home.ElderHomeRoute
 import es.acompanha.feature.reminders.ReminderManagementRoute
 
@@ -43,10 +47,10 @@ fun AcompanhaNavHost(
         composable(Routes.ELDER_HOME) {
             ElderHomeRoute(
                 onOpenMedications = {
-                    navController.navigate(Routes.placeholder("Medicamentos"))
+                    navController.navigate(Routes.medications(editable = false))
                 },
                 onOpenCalendar = {
-                    navController.navigate(Routes.placeholder("Agenda"))
+                    navController.navigate(Routes.calendar(editable = false))
                 },
                 onOpenVoice = {
                     navController.navigate(Routes.placeholder("Hablar"))
@@ -66,10 +70,13 @@ fun AcompanhaNavHost(
                     navController.navigate(Routes.REMINDERS)
                 },
                 onOpenMedications = {
-                    navController.navigate(Routes.placeholder("Medicamentos"))
+                    navController.navigate(Routes.medications(editable = true))
+                },
+                onOpenCalendar = {
+                    navController.navigate(Routes.calendar(editable = true))
                 },
                 onOpenHistory = {
-                    navController.navigate(Routes.placeholder("Historial"))
+                    navController.navigate(Routes.HISTORY)
                 },
                 onOpenLink = {
                     navController.navigate(Routes.placeholder("Vincular persona"))
@@ -85,6 +92,30 @@ fun AcompanhaNavHost(
 
         composable(Routes.REMINDERS) {
             ReminderManagementRoute(onBack = { navController.popBackStack() })
+        }
+
+        composable(
+            route = Routes.MEDICATIONS,
+            arguments = listOf(navArgument("editable") { type = NavType.BoolType }),
+        ) { entry ->
+            MedicationManagementRoute(
+                editable = entry.arguments?.getBoolean("editable") ?: false,
+                onBack = { navController.popBackStack() },
+            )
+        }
+
+        composable(
+            route = Routes.CALENDAR,
+            arguments = listOf(navArgument("editable") { type = NavType.BoolType }),
+        ) { entry ->
+            CalendarManagementRoute(
+                editable = entry.arguments?.getBoolean("editable") ?: false,
+                onBack = { navController.popBackStack() },
+            )
+        }
+
+        composable(Routes.HISTORY) {
+            HistoryRoute(onBack = { navController.popBackStack() })
         }
 
         composable(

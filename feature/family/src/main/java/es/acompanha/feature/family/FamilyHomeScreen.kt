@@ -28,6 +28,7 @@ import es.acompanha.core.design.components.AcompanhaSecondaryButton
 fun FamilyHomeRoute(
     onOpenReminders: () -> Unit,
     onOpenMedications: () -> Unit,
+    onOpenCalendar: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenLink: () -> Unit,
     onChangeRole: () -> Unit,
@@ -38,6 +39,7 @@ fun FamilyHomeRoute(
         state = state,
         onOpenReminders = onOpenReminders,
         onOpenMedications = onOpenMedications,
+        onOpenCalendar = onOpenCalendar,
         onOpenHistory = onOpenHistory,
         onOpenLink = onOpenLink,
         onChangeRole = onChangeRole,
@@ -49,6 +51,7 @@ fun FamilyHomeScreen(
     state: FamilyHomeUiState,
     onOpenReminders: () -> Unit,
     onOpenMedications: () -> Unit,
+    onOpenCalendar: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenLink: () -> Unit,
     onChangeRole: () -> Unit,
@@ -101,6 +104,10 @@ fun FamilyHomeScreen(
         AcompanhaSecondaryButton(
             text = "Medicamentos",
             onClick = onOpenMedications,
+        )
+        AcompanhaSecondaryButton(
+            text = "Agenda",
+            onClick = onOpenCalendar,
         )
         AcompanhaSecondaryButton(
             text = "Historial",

@@ -84,18 +84,22 @@ class MedicationRepositoryImpl @Inject constructor(
 
     override suspend fun getMedication(id: String): Medication? = medicationDao.getById(id)?.toDomain()
 
+    override suspend fun getActiveMedications(): List<Medication> =
+        medicationDao.getActive().map { it.toDomain() }
+
     override suspend fun upsertMedication(medication: Medication) =
         medicationDao.upsert(medication.toEntity())
 
     override suspend fun deleteMedication(id: String) = medicationDao.delete(id)
 
-    override suspend fun upsertSchedule(schedule: MedicationSchedule) =
-        medicationDao.upsertSchedule(schedule.toEntity())
+    override suspend fun replaceSchedules(medicationId: String, schedules: List<MedicationSchedule>) {
+        medicationDao.deleteSchedules(medicationId)
+        medicationDao.upsertSchedules(schedules.map { it.toEntity() })
+    }
 
     override suspend fun getSchedules(medicationId: String): List<MedicationSchedule> =
         medicationDao.getSchedules(medicationId).map { it.toDomain() }
 
-    override suspend fun deleteSchedule(id: String) = medicationDao.deleteSchedule(id)
 }
 
 @Singleton
@@ -106,6 +110,8 @@ class EventRepositoryImpl @Inject constructor(
         eventDao.observeByOwner(ownerUserId).map { list -> list.map { it.toDomain() } }
 
     override suspend fun getEvent(id: String): Event? = eventDao.getById(id)?.toDomain()
+
+    override suspend fun getActiveEvents(): List<Event> = eventDao.getActive().map { it.toDomain() }
 
     override suspend fun upsert(event: Event) = eventDao.upsert(event.toEntity())
 
