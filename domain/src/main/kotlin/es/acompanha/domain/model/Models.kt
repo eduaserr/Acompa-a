@@ -62,6 +62,13 @@ data class GroupMember(
     val joinedAtEpochMillis: Long,
 )
 
+data class SelfManagementPermissions(
+    val ownerUserId: String,
+    val reminders: Boolean = false,
+    val medications: Boolean = false,
+    val calendar: Boolean = false,
+)
+
 data class Reminder(
     val id: String,
     val ownerUserId: String,

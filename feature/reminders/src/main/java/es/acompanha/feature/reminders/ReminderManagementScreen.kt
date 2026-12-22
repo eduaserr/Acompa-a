@@ -54,6 +54,7 @@ import java.util.Locale
 
 @Composable
 fun ReminderManagementRoute(
+    familyMode: Boolean,
     onBack: () -> Unit,
     viewModel: ReminderViewModel = hiltViewModel(),
 ) {
@@ -74,6 +75,7 @@ fun ReminderManagementRoute(
 
     ReminderManagementScreen(
         state = state,
+        editable = familyMode || state.canSelfManage,
         notificationsGranted = notificationsGranted,
         onBack = onBack,
         onRequestNotifications = {
@@ -93,6 +95,7 @@ fun ReminderManagementRoute(
 @Composable
 fun ReminderManagementScreen(
     state: ReminderUiState,
+    editable: Boolean,
     notificationsGranted: Boolean,
     onBack: () -> Unit,
     onRequestNotifications: () -> Unit,
@@ -113,7 +116,7 @@ fun ReminderManagementScreen(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("Volver") }
-            TextButton(onClick = onCreate) { Text("Añadir") }
+            if (editable) TextButton(onClick = onCreate) { Text("Añadir") }
         }
         Text("Recordatorios", style = MaterialTheme.typography.headlineLarge)
         if (!notificationsGranted) {
@@ -144,6 +147,7 @@ fun ReminderManagementScreen(
             state.reminders.forEach { reminder ->
                 ReminderItem(
                     reminder = reminder,
+                    editable = editable,
                     onEdit = { onEdit(reminder) },
                     onDelete = { onDelete(reminder) },
                 )
@@ -160,12 +164,16 @@ fun ReminderManagementScreen(
             onDismiss = onDismissEditor,
             onSave = onSave,
         )
+        if (!editable) {
+            Text("La gestión de estos recordatorios está configurada por el familiar.", style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
 @Composable
 private fun ReminderItem(
     reminder: Reminder,
+    editable: Boolean,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -179,9 +187,11 @@ private fun ReminderItem(
             Text(reminder.title, style = MaterialTheme.typography.titleLarge)
             Text(date, style = MaterialTheme.typography.bodyLarge)
             Text(recurrenceLabel(reminder.recurrence), style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onEdit) { Text("Editar") }
-                TextButton(onClick = { confirmDelete = true }) { Text("Eliminar") }
+            if (editable) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onEdit) { Text("Editar") }
+                    TextButton(onClick = { confirmDelete = true }) { Text("Eliminar") }
+                }
             }
         }
     }

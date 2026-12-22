@@ -1,6 +1,7 @@
 package es.acompanha.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -44,6 +45,14 @@ data class GroupMemberEntity(
     val userId: String,
     val role: String,
     val joinedAtEpochMillis: Long,
+)
+
+@Entity(tableName = "autonomy_permissions")
+data class AutonomyPermissionsEntity(
+    @PrimaryKey val ownerUserId: String,
+    @ColumnInfo(defaultValue = "0") val reminders: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val medications: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val calendar: Boolean = false,
 )
 
 @Entity(

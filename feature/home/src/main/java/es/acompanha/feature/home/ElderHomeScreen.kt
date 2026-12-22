@@ -26,6 +26,7 @@ import es.acompanha.core.design.components.AcompanhaSecondaryButton
 
 @Composable
 fun ElderHomeRoute(
+    onOpenReminders: () -> Unit,
     onOpenMedications: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenVoice: () -> Unit,
@@ -35,6 +36,7 @@ fun ElderHomeRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ElderHomeScreen(
         state = state,
+        onOpenReminders = onOpenReminders,
         onOpenMedications = onOpenMedications,
         onOpenCalendar = onOpenCalendar,
         onOpenVoice = onOpenVoice,
@@ -45,6 +47,7 @@ fun ElderHomeRoute(
 @Composable
 fun ElderHomeScreen(
     state: ElderHomeUiState,
+    onOpenReminders: () -> Unit,
     onOpenMedications: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenVoice: () -> Unit,
@@ -124,6 +127,10 @@ fun ElderHomeScreen(
             text = "Hablar",
             onClick = onOpenVoice,
             contentDescription = "Abrir interacción por voz",
+        )
+        AcompanhaSecondaryButton(
+            text = "Recordatorios",
+            onClick = onOpenReminders,
         )
         AcompanhaSecondaryButton(
             text = "Medicamentos",

@@ -7,6 +7,7 @@ import es.acompanha.core.common.UserRole
 import es.acompanha.core.scheduler.ReminderScheduler
 import es.acompanha.domain.model.RecurrenceType
 import es.acompanha.domain.model.Reminder
+import es.acompanha.domain.usecase.ObserveSelfManagementPermissionsUseCase
 import es.acompanha.domain.scheduler.OccurrenceGenerator
 import es.acompanha.domain.usecase.DeleteReminderUseCase
 import es.acompanha.domain.usecase.EnsureLocalUserUseCase
@@ -35,6 +36,7 @@ data class ReminderEditorState(
 
 data class ReminderUiState(
     val reminders: List<Reminder> = emptyList(),
+    val canSelfManage: Boolean = false,
     val editor: ReminderEditorState? = null,
     val error: String? = null,
     val isSaving: Boolean = false,
@@ -44,6 +46,7 @@ data class ReminderUiState(
 class ReminderViewModel @Inject constructor(
     private val ensureLocalUser: EnsureLocalUserUseCase,
     private val observeReminders: ObserveRemindersUseCase,
+    private val observePermissions: ObserveSelfManagementPermissionsUseCase,
     private val upsertReminder: UpsertReminderUseCase,
     private val deleteReminder: DeleteReminderUseCase,
     private val reminderScheduler: ReminderScheduler,
@@ -59,8 +62,15 @@ class ReminderViewModel @Inject constructor(
         viewModelScope.launch {
             ownerUserId = ensureLocalUser(UserRole.ELDER, "Usuario").id
             actorUserId = ensureLocalUser(UserRole.FAMILY, "Familiar").id
-            observeReminders(ownerUserId!!).collect { reminders ->
-                _uiState.value = _uiState.value.copy(reminders = reminders)
+            launch {
+                observeReminders(ownerUserId!!).collect { reminders ->
+                    _uiState.value = _uiState.value.copy(reminders = reminders)
+                }
+            }
+            launch {
+                observePermissions(ownerUserId!!).collect { permissions ->
+                    _uiState.value = _uiState.value.copy(canSelfManage = permissions.reminders)
+                }
             }
         }
     }

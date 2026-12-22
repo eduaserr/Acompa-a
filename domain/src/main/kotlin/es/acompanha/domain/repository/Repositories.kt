@@ -9,6 +9,7 @@ import es.acompanha.domain.model.Occurrence
 import es.acompanha.domain.model.OccurrenceStatus
 import es.acompanha.domain.model.Reminder
 import es.acompanha.domain.model.ReminderHistoryEntry
+import es.acompanha.domain.model.SelfManagementPermissions
 import es.acompanha.domain.model.SyncQueueItem
 import es.acompanha.domain.model.User
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,11 @@ interface FamilyRepository {
     suspend fun upsertGroup(group: FamilyGroup)
     suspend fun upsertMember(member: GroupMember)
     suspend fun getMembers(groupId: String): List<GroupMember>
+}
+
+interface AutonomyRepository {
+    fun observe(ownerUserId: String): Flow<SelfManagementPermissions>
+    suspend fun update(permissions: SelfManagementPermissions)
 }
 
 interface ReminderRepository {

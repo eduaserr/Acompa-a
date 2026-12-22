@@ -16,6 +16,7 @@ import es.acompanha.domain.usecase.DeleteMedicationUseCase
 import es.acompanha.domain.usecase.EnsureLocalUserUseCase
 import es.acompanha.domain.usecase.ObserveEventsUseCase
 import es.acompanha.domain.usecase.ObserveMedicationsUseCase
+import es.acompanha.domain.usecase.ObserveSelfManagementPermissionsUseCase
 import es.acompanha.domain.usecase.UpsertEventUseCase
 import es.acompanha.domain.usecase.UpsertMedicationUseCase
 import es.acompanha.domain.repository.HistoryRepository
@@ -46,6 +47,7 @@ data class MedicationItem(val medication: Medication, val schedules: List<Medica
 
 data class MedicationUiState(
     val items: List<MedicationItem> = emptyList(),
+    val canSelfManage: Boolean = false,
     val editor: MedicationEditor? = null,
     val error: String? = null,
     val saving: Boolean = false,
@@ -55,6 +57,7 @@ data class MedicationUiState(
 class MedicationViewModel @Inject constructor(
     private val ensureLocalUser: EnsureLocalUserUseCase,
     private val observeMedications: ObserveMedicationsUseCase,
+    private val observePermissions: ObserveSelfManagementPermissionsUseCase,
     private val upsertMedication: UpsertMedicationUseCase,
     private val deleteMedication: DeleteMedicationUseCase,
     private val reminderScheduler: ReminderScheduler,
@@ -68,11 +71,18 @@ class MedicationViewModel @Inject constructor(
         viewModelScope.launch {
             ownerId = ensureLocalUser(UserRole.ELDER, "Usuario").id
             actorId = ensureLocalUser(UserRole.FAMILY, "Familiar").id
-            observeMedications(ownerId!!).collect { medications ->
-                val items = medications.map { medication ->
-                    MedicationItem(medication, upsertMedication.schedules(medication.id))
+            launch {
+                observeMedications(ownerId!!).collect { medications ->
+                    val items = medications.map { medication ->
+                        MedicationItem(medication, upsertMedication.schedules(medication.id))
+                    }
+                    _uiState.value = _uiState.value.copy(items = items)
                 }
-                _uiState.value = _uiState.value.copy(items = items)
+            }
+            launch {
+                observePermissions(ownerId!!).collect { permissions ->
+                    _uiState.value = _uiState.value.copy(canSelfManage = permissions.medications)
+                }
             }
         }
     }
@@ -179,6 +189,7 @@ data class EventEditor(
 
 data class CalendarUiState(
     val events: List<Event> = emptyList(),
+    val canSelfManage: Boolean = false,
     val editor: EventEditor? = null,
     val error: String? = null,
     val saving: Boolean = false,
@@ -188,6 +199,7 @@ data class CalendarUiState(
 class CalendarViewModel @Inject constructor(
     private val ensureLocalUser: EnsureLocalUserUseCase,
     private val observeEvents: ObserveEventsUseCase,
+    private val observePermissions: ObserveSelfManagementPermissionsUseCase,
     private val upsertEvent: UpsertEventUseCase,
     private val deleteEvent: DeleteEventUseCase,
     private val reminderScheduler: ReminderScheduler,
@@ -201,7 +213,14 @@ class CalendarViewModel @Inject constructor(
         viewModelScope.launch {
             ownerId = ensureLocalUser(UserRole.ELDER, "Usuario").id
             actorId = ensureLocalUser(UserRole.FAMILY, "Familiar").id
-            observeEvents(ownerId!!).collect { _uiState.value = _uiState.value.copy(events = it) }
+            launch {
+                observeEvents(ownerId!!).collect { _uiState.value = _uiState.value.copy(events = it) }
+            }
+            launch {
+                observePermissions(ownerId!!).collect { permissions ->
+                    _uiState.value = _uiState.value.copy(canSelfManage = permissions.calendar)
+                }
+            }
         }
     }
 

@@ -30,6 +30,7 @@ fun FamilyHomeRoute(
     onOpenMedications: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenHistory: () -> Unit,
+    onManageAutonomy: () -> Unit,
     onOpenLink: () -> Unit,
     onChangeRole: () -> Unit,
     viewModel: FamilyHomeViewModel = hiltViewModel(),
@@ -41,6 +42,7 @@ fun FamilyHomeRoute(
         onOpenMedications = onOpenMedications,
         onOpenCalendar = onOpenCalendar,
         onOpenHistory = onOpenHistory,
+        onManageAutonomy = onManageAutonomy,
         onOpenLink = onOpenLink,
         onChangeRole = onChangeRole,
     )
@@ -53,6 +55,7 @@ fun FamilyHomeScreen(
     onOpenMedications: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenHistory: () -> Unit,
+    onManageAutonomy: () -> Unit,
     onOpenLink: () -> Unit,
     onChangeRole: () -> Unit,
     modifier: Modifier = Modifier,
@@ -112,6 +115,10 @@ fun FamilyHomeScreen(
         AcompanhaSecondaryButton(
             text = "Historial",
             onClick = onOpenHistory,
+        )
+        AcompanhaSecondaryButton(
+            text = "Autogestión del usuario",
+            onClick = onManageAutonomy,
         )
         AcompanhaSecondaryButton(
             text = "Vincular persona",

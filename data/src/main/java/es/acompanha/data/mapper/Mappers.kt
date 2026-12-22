@@ -2,6 +2,7 @@ package es.acompanha.data.mapper
 
 import es.acompanha.core.common.UserRole
 import es.acompanha.data.local.entity.EventEntity
+import es.acompanha.data.local.entity.AutonomyPermissionsEntity
 import es.acompanha.data.local.entity.FamilyGroupEntity
 import es.acompanha.data.local.entity.GroupMemberEntity
 import es.acompanha.data.local.entity.MedicationEntity
@@ -12,6 +13,7 @@ import es.acompanha.data.local.entity.ReminderHistoryEntity
 import es.acompanha.data.local.entity.SyncQueueEntity
 import es.acompanha.data.local.entity.UserEntity
 import es.acompanha.domain.model.Event
+import es.acompanha.domain.model.SelfManagementPermissions
 import es.acompanha.domain.model.FamilyGroup
 import es.acompanha.domain.model.GroupMember
 import es.acompanha.domain.model.HistoryAction
@@ -67,6 +69,20 @@ fun GroupMember.toEntity() = GroupMemberEntity(
     userId = userId,
     role = role.name,
     joinedAtEpochMillis = joinedAtEpochMillis,
+)
+
+fun AutonomyPermissionsEntity.toDomain() = SelfManagementPermissions(
+    ownerUserId = ownerUserId,
+    reminders = reminders,
+    medications = medications,
+    calendar = calendar,
+)
+
+fun SelfManagementPermissions.toEntity() = AutonomyPermissionsEntity(
+    ownerUserId = ownerUserId,
+    reminders = reminders,
+    medications = medications,
+    calendar = calendar,
 )
 
 fun ReminderEntity.toDomain() = Reminder(

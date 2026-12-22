@@ -1,6 +1,7 @@
 package es.acompanha.data.repository
 
 import es.acompanha.data.local.dao.EventDao
+import es.acompanha.data.local.dao.AutonomyDao
 import es.acompanha.data.local.dao.FamilyDao
 import es.acompanha.data.local.dao.HistoryDao
 import es.acompanha.data.local.dao.MedicationDao
@@ -11,6 +12,7 @@ import es.acompanha.data.local.dao.UserDao
 import es.acompanha.data.mapper.toDomain
 import es.acompanha.data.mapper.toEntity
 import es.acompanha.domain.model.Event
+import es.acompanha.domain.model.SelfManagementPermissions
 import es.acompanha.domain.model.FamilyGroup
 import es.acompanha.domain.model.GroupMember
 import es.acompanha.domain.model.Medication
@@ -22,6 +24,7 @@ import es.acompanha.domain.model.ReminderHistoryEntry
 import es.acompanha.domain.model.SyncQueueItem
 import es.acompanha.domain.model.User
 import es.acompanha.domain.repository.EventRepository
+import es.acompanha.domain.repository.AutonomyRepository
 import es.acompanha.domain.repository.FamilyRepository
 import es.acompanha.domain.repository.HistoryRepository
 import es.acompanha.domain.repository.MedicationRepository
@@ -56,6 +59,19 @@ class FamilyRepositoryImpl @Inject constructor(
 
     override suspend fun getMembers(groupId: String): List<GroupMember> =
         familyDao.getMembers(groupId).map { it.toDomain() }
+}
+
+@Singleton
+class AutonomyRepositoryImpl @Inject constructor(
+    private val autonomyDao: AutonomyDao,
+) : AutonomyRepository {
+    override fun observe(ownerUserId: String): Flow<SelfManagementPermissions> =
+        autonomyDao.observe(ownerUserId).map { entity ->
+            entity?.toDomain() ?: SelfManagementPermissions(ownerUserId)
+        }
+
+    override suspend fun update(permissions: SelfManagementPermissions) =
+        autonomyDao.upsert(permissions.toEntity())
 }
 
 @Singleton

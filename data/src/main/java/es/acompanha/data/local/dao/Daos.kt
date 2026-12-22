@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import es.acompanha.data.local.entity.EventEntity
+import es.acompanha.data.local.entity.AutonomyPermissionsEntity
 import es.acompanha.data.local.entity.FamilyGroupEntity
 import es.acompanha.data.local.entity.GroupMemberEntity
 import es.acompanha.data.local.entity.MedicationEntity
@@ -38,6 +39,15 @@ interface FamilyDao {
 
     @Query("SELECT * FROM group_members WHERE groupId = :groupId")
     suspend fun getMembers(groupId: String): List<GroupMemberEntity>
+}
+
+@Dao
+interface AutonomyDao {
+    @Query("SELECT * FROM autonomy_permissions WHERE ownerUserId = :ownerUserId LIMIT 1")
+    fun observe(ownerUserId: String): Flow<AutonomyPermissionsEntity?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: AutonomyPermissionsEntity)
 }
 
 @Dao

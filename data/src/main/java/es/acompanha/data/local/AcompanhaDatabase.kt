@@ -3,6 +3,7 @@ package es.acompanha.data.local
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import es.acompanha.data.local.dao.EventDao
+import es.acompanha.data.local.dao.AutonomyDao
 import es.acompanha.data.local.dao.FamilyDao
 import es.acompanha.data.local.dao.HistoryDao
 import es.acompanha.data.local.dao.MedicationDao
@@ -11,6 +12,7 @@ import es.acompanha.data.local.dao.ReminderDao
 import es.acompanha.data.local.dao.SyncQueueDao
 import es.acompanha.data.local.dao.UserDao
 import es.acompanha.data.local.entity.EventEntity
+import es.acompanha.data.local.entity.AutonomyPermissionsEntity
 import es.acompanha.data.local.entity.FamilyGroupEntity
 import es.acompanha.data.local.entity.GroupMemberEntity
 import es.acompanha.data.local.entity.MedicationEntity
@@ -24,6 +26,7 @@ import es.acompanha.data.local.entity.UserEntity
 @Database(
     entities = [
         UserEntity::class,
+        AutonomyPermissionsEntity::class,
         FamilyGroupEntity::class,
         GroupMemberEntity::class,
         ReminderEntity::class,
@@ -34,12 +37,13 @@ import es.acompanha.data.local.entity.UserEntity
         ReminderHistoryEntity::class,
         SyncQueueEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class AcompanhaDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun familyDao(): FamilyDao
+    abstract fun autonomyDao(): AutonomyDao
     abstract fun reminderDao(): ReminderDao
     abstract fun medicationDao(): MedicationDao
     abstract fun eventDao(): EventDao

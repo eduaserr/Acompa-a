@@ -51,7 +51,7 @@ fun MedicationManagementRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     MedicationManagementScreen(
         state = state,
-        editable = editable,
+        editable = editable || state.canSelfManage,
         onBack = onBack,
         onCreate = viewModel::create,
         onEdit = viewModel::edit,
@@ -204,7 +204,7 @@ fun CalendarManagementRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     CalendarManagementScreen(
-        state, editable, onBack, viewModel::create, viewModel::edit, viewModel::delete,
+        state, editable || state.canSelfManage, onBack, viewModel::create, viewModel::edit, viewModel::delete,
         viewModel::change, viewModel::dismiss, viewModel::save,
     )
 }

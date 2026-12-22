@@ -2,6 +2,8 @@ package es.acompanha.data.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -10,6 +12,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import es.acompanha.data.local.AcompanhaDatabase
 import es.acompanha.data.local.dao.EventDao
+import es.acompanha.data.local.dao.AutonomyDao
 import es.acompanha.data.local.dao.FamilyDao
 import es.acompanha.data.local.dao.HistoryDao
 import es.acompanha.data.local.dao.MedicationDao
@@ -18,6 +21,7 @@ import es.acompanha.data.local.dao.ReminderDao
 import es.acompanha.data.local.dao.SyncQueueDao
 import es.acompanha.data.local.dao.UserDao
 import es.acompanha.data.repository.EventRepositoryImpl
+import es.acompanha.data.repository.AutonomyRepositoryImpl
 import es.acompanha.data.repository.FamilyRepositoryImpl
 import es.acompanha.data.repository.HistoryRepositoryImpl
 import es.acompanha.data.repository.MedicationRepositoryImpl
@@ -26,6 +30,7 @@ import es.acompanha.data.repository.ReminderRepositoryImpl
 import es.acompanha.data.repository.SyncQueueRepositoryImpl
 import es.acompanha.data.repository.UserRepositoryImpl
 import es.acompanha.domain.repository.EventRepository
+import es.acompanha.domain.repository.AutonomyRepository
 import es.acompanha.domain.repository.FamilyRepository
 import es.acompanha.domain.repository.HistoryRepository
 import es.acompanha.domain.repository.MedicationRepository
@@ -34,6 +39,8 @@ import es.acompanha.domain.repository.ReminderRepository
 import es.acompanha.domain.repository.SyncQueueRepository
 import es.acompanha.domain.repository.UserRepository
 import es.acompanha.domain.usecase.ConfirmOccurrenceUseCase
+import es.acompanha.domain.usecase.ObserveSelfManagementPermissionsUseCase
+import es.acompanha.domain.usecase.UpdateSelfManagementPermissionsUseCase
 import es.acompanha.domain.usecase.CreateUserUseCase
 import es.acompanha.domain.usecase.DeleteEventUseCase
 import es.acompanha.domain.usecase.DeleteMedicationUseCase
@@ -59,6 +66,19 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
 
+    private val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS autonomy_permissions (
+                    ownerUserId TEXT NOT NULL PRIMARY KEY,
+                    reminders INTEGER NOT NULL DEFAULT 0,
+                    medications INTEGER NOT NULL DEFAULT 0,
+                    calendar INTEGER NOT NULL DEFAULT 0
+                )""".trimIndent(),
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AcompanhaDatabase =
@@ -66,11 +86,13 @@ object DatabaseModule {
             context,
             AcompanhaDatabase::class.java,
             "acompanha.db",
-        ).fallbackToDestructiveMigration(dropAllTables = true)
+        ).addMigrations(MIGRATION_1_2)
+            .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 
     @Provides fun provideUserDao(db: AcompanhaDatabase): UserDao = db.userDao()
     @Provides fun provideFamilyDao(db: AcompanhaDatabase): FamilyDao = db.familyDao()
+    @Provides fun provideAutonomyDao(db: AcompanhaDatabase): AutonomyDao = db.autonomyDao()
     @Provides fun provideReminderDao(db: AcompanhaDatabase): ReminderDao = db.reminderDao()
     @Provides fun provideMedicationDao(db: AcompanhaDatabase): MedicationDao = db.medicationDao()
     @Provides fun provideEventDao(db: AcompanhaDatabase): EventDao = db.eventDao()
@@ -88,6 +110,9 @@ abstract class RepositoryModule {
 
     @Binds @Singleton
     abstract fun bindFamilyRepository(impl: FamilyRepositoryImpl): FamilyRepository
+
+    @Binds @Singleton
+    abstract fun bindAutonomyRepository(impl: AutonomyRepositoryImpl): AutonomyRepository
 
     @Binds @Singleton
     abstract fun bindReminderRepository(impl: ReminderRepositoryImpl): ReminderRepository
@@ -114,6 +139,14 @@ object UseCaseModule {
 
     @Provides
     fun provideObserveUsers(repo: UserRepository) = ObserveUsersUseCase(repo)
+
+    @Provides
+    fun provideObserveSelfManagementPermissions(repo: AutonomyRepository) =
+        ObserveSelfManagementPermissionsUseCase(repo)
+
+    @Provides
+    fun provideUpdateSelfManagementPermissions(repo: AutonomyRepository) =
+        UpdateSelfManagementPermissionsUseCase(repo)
 
     @Provides
     fun provideEnsureLocalUser(repo: UserRepository) = EnsureLocalUserUseCase(repo)
@@ -221,4 +254,5 @@ object UseCaseModule {
         eventRepository,
         occurrenceRepository,
     )
+
 }

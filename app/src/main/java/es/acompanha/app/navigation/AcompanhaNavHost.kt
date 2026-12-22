@@ -1,10 +1,11 @@
 package es.acompanha.app.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
-import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -13,6 +14,7 @@ import es.acompanha.app.ui.RoleSelectScreen
 import es.acompanha.core.navigation.PlaceholderScreen
 import es.acompanha.core.navigation.Routes
 import es.acompanha.feature.family.FamilyHomeRoute
+import es.acompanha.feature.family.AutonomySettingsRoute
 import es.acompanha.feature.activities.CalendarManagementRoute
 import es.acompanha.feature.activities.HistoryRoute
 import es.acompanha.feature.activities.MedicationManagementRoute
@@ -25,19 +27,31 @@ fun AcompanhaNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
 ) {
+    val context = LocalContext.current
+    val profilePreferences = remember(context) {
+        context.getSharedPreferences("acompanha_profile", android.content.Context.MODE_PRIVATE)
+    }
+    val savedRole = remember(profilePreferences) { profilePreferences.getString("role", null) }
+    val startDestination = when (savedRole) {
+        "elder" -> Routes.ELDER_HOME
+        "family" -> Routes.FAMILY_HOME
+        else -> Routes.ROLE_SELECT
+    }
     NavHost(
         navController = navController,
-        startDestination = Routes.ROLE_SELECT,
+        startDestination = startDestination,
         modifier = modifier,
     ) {
         composable(Routes.ROLE_SELECT) {
             RoleSelectScreen(
                 onElderSelected = {
+                    profilePreferences.edit().putString("role", "elder").apply()
                     navController.navigate(Routes.ELDER_HOME) {
                         popUpTo(Routes.ROLE_SELECT) { inclusive = false }
                     }
                 },
                 onFamilySelected = {
+                    profilePreferences.edit().putString("role", "family").apply()
                     navController.navigate(Routes.FAMILY_HOME) {
                         popUpTo(Routes.ROLE_SELECT) { inclusive = false }
                     }
@@ -50,6 +64,9 @@ fun AcompanhaNavHost(
                 onOpenMedications = {
                     navController.navigate(Routes.medications(editable = false))
                 },
+                onOpenReminders = {
+                    navController.navigate(Routes.reminders(familyMode = false))
+                },
                 onOpenCalendar = {
                     navController.navigate(Routes.calendar(editable = false))
                 },
@@ -57,6 +74,7 @@ fun AcompanhaNavHost(
                     navController.navigate(Routes.VOICE)
                 },
                 onChangeRole = {
+                    profilePreferences.edit().remove("role").apply()
                     navController.navigate(Routes.ROLE_SELECT) {
                         popUpTo(Routes.ROLE_SELECT) { inclusive = true }
                         launchSingleTop = true
@@ -68,7 +86,7 @@ fun AcompanhaNavHost(
         composable(Routes.FAMILY_HOME) {
             FamilyHomeRoute(
                 onOpenReminders = {
-                    navController.navigate(Routes.REMINDERS)
+                    navController.navigate(Routes.reminders(familyMode = true))
                 },
                 onOpenMedications = {
                     navController.navigate(Routes.medications(editable = true))
@@ -79,10 +97,14 @@ fun AcompanhaNavHost(
                 onOpenHistory = {
                     navController.navigate(Routes.HISTORY)
                 },
+                onManageAutonomy = {
+                    navController.navigate(Routes.AUTONOMY_SETTINGS)
+                },
                 onOpenLink = {
                     navController.navigate(Routes.placeholder("Vincular persona"))
                 },
                 onChangeRole = {
+                    profilePreferences.edit().remove("role").apply()
                     navController.navigate(Routes.ROLE_SELECT) {
                         popUpTo(Routes.ROLE_SELECT) { inclusive = true }
                         launchSingleTop = true
@@ -91,8 +113,18 @@ fun AcompanhaNavHost(
             )
         }
 
-        composable(Routes.REMINDERS) {
-            ReminderManagementRoute(onBack = { navController.popBackStack() })
+        composable(
+            route = Routes.REMINDERS,
+            arguments = listOf(navArgument("familyMode") { type = NavType.BoolType }),
+        ) { entry ->
+            ReminderManagementRoute(
+                familyMode = entry.arguments?.getBoolean("familyMode") ?: false,
+                onBack = { navController.popBackStack() },
+            )
+        }
+
+        composable(Routes.AUTONOMY_SETTINGS) {
+            AutonomySettingsRoute(onBack = { navController.popBackStack() })
         }
 
         composable(
