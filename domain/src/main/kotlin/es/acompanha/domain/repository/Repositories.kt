@@ -1,0 +1,71 @@
+package es.acompanha.domain.repository
+
+import es.acompanha.domain.model.Event
+import es.acompanha.domain.model.FamilyGroup
+import es.acompanha.domain.model.GroupMember
+import es.acompanha.domain.model.Medication
+import es.acompanha.domain.model.MedicationSchedule
+import es.acompanha.domain.model.Occurrence
+import es.acompanha.domain.model.OccurrenceStatus
+import es.acompanha.domain.model.Reminder
+import es.acompanha.domain.model.ReminderHistoryEntry
+import es.acompanha.domain.model.SyncQueueItem
+import es.acompanha.domain.model.User
+import kotlinx.coroutines.flow.Flow
+
+interface UserRepository {
+    fun observeUsers(): Flow<List<User>>
+    suspend fun getUser(id: String): User?
+    suspend fun upsert(user: User)
+}
+
+interface FamilyRepository {
+    suspend fun upsertGroup(group: FamilyGroup)
+    suspend fun upsertMember(member: GroupMember)
+    suspend fun getMembers(groupId: String): List<GroupMember>
+}
+
+interface ReminderRepository {
+    fun observeReminders(ownerUserId: String): Flow<List<Reminder>>
+    suspend fun getReminder(id: String): Reminder?
+    suspend fun upsert(reminder: Reminder)
+    suspend fun delete(id: String)
+}
+
+interface MedicationRepository {
+    fun observeMedications(ownerUserId: String): Flow<List<Medication>>
+    suspend fun getMedication(id: String): Medication?
+    suspend fun upsertMedication(medication: Medication)
+    suspend fun deleteMedication(id: String)
+    suspend fun upsertSchedule(schedule: MedicationSchedule)
+    suspend fun getSchedules(medicationId: String): List<MedicationSchedule>
+    suspend fun deleteSchedule(id: String)
+}
+
+interface EventRepository {
+    fun observeEvents(ownerUserId: String): Flow<List<Event>>
+    suspend fun getEvent(id: String): Event?
+    suspend fun upsert(event: Event)
+    suspend fun delete(id: String)
+}
+
+interface OccurrenceRepository {
+    fun observeForDay(ownerUserId: String, dayStartMillis: Long, dayEndMillis: Long): Flow<List<Occurrence>>
+    fun observeNext(ownerUserId: String, fromEpochMillis: Long): Flow<Occurrence?>
+    suspend fun getOccurrence(id: String): Occurrence?
+    suspend fun upsert(occurrence: Occurrence)
+    suspend fun updateStatus(id: String, status: OccurrenceStatus, completedAtEpochMillis: Long? = null)
+    suspend fun deleteBySource(sourceId: String)
+}
+
+interface HistoryRepository {
+    fun observeHistory(limit: Int = 100): Flow<List<ReminderHistoryEntry>>
+    suspend fun append(entry: ReminderHistoryEntry)
+}
+
+interface SyncQueueRepository {
+    fun observePending(): Flow<List<SyncQueueItem>>
+    suspend fun enqueue(item: SyncQueueItem)
+    suspend fun remove(id: String)
+    suspend fun incrementAttempts(id: String, error: String?)
+}

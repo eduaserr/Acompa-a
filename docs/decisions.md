@@ -39,3 +39,22 @@ sin adelantar lógica de sprints posteriores.
 - `.agents/` está en `.gitignore` (handoff local, no es código de producto).
 - `google-services.json`, keystores y `.env` también ignorados.
 - `local.properties` es local (ruta del SDK) y no se versiona.
+
+## 7. Copy de roles (UX)
+
+Textos de la pantalla inicial: **«Soy el usuario»** y **«Soy el familiar»**.
+El dominio interno sigue usando `UserRole.ELDER` / `UserRole.FAMILY`.
+
+## 8. Alarmas y calendario: sistema propio (no hijack de apps del sistema)
+
+**Decisión:** Acompaña gestiona sus propios eventos, ocurrencias y avisos
+(AlarmManager + notificaciones + Room). No modifica la app Reloj/Alarma del teléfono.
+
+**Motivos:**
+- Android no permite controlar de forma fiable las alarmas de otras apps.
+- Offline-first, confirmaciones, historial y roles familiares exigen un modelo propio.
+- El handoff exige AlarmManager + OccurrenceGenerator + recuperación tras reboot.
+
+**Calendarios externos (futuro, opcional):** importar/sincronizar lectura desde el
+Calendar Provider de Google/Samsung como complemento, sin sustituir la fuente de
+verdad local de Acompaña. No entra en Sprint 2–3.

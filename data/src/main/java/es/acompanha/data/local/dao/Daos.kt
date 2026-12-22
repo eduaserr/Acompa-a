@@ -1,0 +1,173 @@
+package es.acompanha.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import es.acompanha.data.local.entity.EventEntity
+import es.acompanha.data.local.entity.FamilyGroupEntity
+import es.acompanha.data.local.entity.GroupMemberEntity
+import es.acompanha.data.local.entity.MedicationEntity
+import es.acompanha.data.local.entity.MedicationScheduleEntity
+import es.acompanha.data.local.entity.OccurrenceEntity
+import es.acompanha.data.local.entity.ReminderEntity
+import es.acompanha.data.local.entity.ReminderHistoryEntity
+import es.acompanha.data.local.entity.SyncQueueEntity
+import es.acompanha.data.local.entity.UserEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface UserDao {
+    @Query("SELECT * FROM users ORDER BY displayName ASC")
+    fun observeAll(): Flow<List<UserEntity>>
+
+    @Query("SELECT * FROM users WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): UserEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: UserEntity)
+}
+
+@Dao
+interface FamilyDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertGroup(entity: FamilyGroupEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMember(entity: GroupMemberEntity)
+
+    @Query("SELECT * FROM group_members WHERE groupId = :groupId")
+    suspend fun getMembers(groupId: String): List<GroupMemberEntity>
+}
+
+@Dao
+interface ReminderDao {
+    @Query("SELECT * FROM reminders WHERE ownerUserId = :ownerUserId ORDER BY scheduledAtEpochMillis ASC")
+    fun observeByOwner(ownerUserId: String): Flow<List<ReminderEntity>>
+
+    @Query("SELECT * FROM reminders WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): ReminderEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: ReminderEntity)
+
+    @Query("DELETE FROM reminders WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
+interface MedicationDao {
+    @Query("SELECT * FROM medications WHERE ownerUserId = :ownerUserId ORDER BY name ASC")
+    fun observeByOwner(ownerUserId: String): Flow<List<MedicationEntity>>
+
+    @Query("SELECT * FROM medications WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): MedicationEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: MedicationEntity)
+
+    @Query("DELETE FROM medications WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSchedule(entity: MedicationScheduleEntity)
+
+    @Query("SELECT * FROM medication_schedules WHERE medicationId = :medicationId")
+    suspend fun getSchedules(medicationId: String): List<MedicationScheduleEntity>
+
+    @Query("DELETE FROM medication_schedules WHERE id = :id")
+    suspend fun deleteSchedule(id: String)
+}
+
+@Dao
+interface EventDao {
+    @Query("SELECT * FROM events WHERE ownerUserId = :ownerUserId ORDER BY startAtEpochMillis ASC")
+    fun observeByOwner(ownerUserId: String): Flow<List<EventEntity>>
+
+    @Query("SELECT * FROM events WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): EventEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: EventEntity)
+
+    @Query("DELETE FROM events WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
+interface OccurrenceDao {
+    @Query(
+        """
+        SELECT * FROM occurrences
+        WHERE ownerUserId = :ownerUserId
+          AND scheduledAtEpochMillis >= :dayStartMillis
+          AND scheduledAtEpochMillis < :dayEndMillis
+        ORDER BY scheduledAtEpochMillis ASC
+        """,
+    )
+    fun observeForDay(
+        ownerUserId: String,
+        dayStartMillis: Long,
+        dayEndMillis: Long,
+    ): Flow<List<OccurrenceEntity>>
+
+    @Query(
+        """
+        SELECT * FROM occurrences
+        WHERE ownerUserId = :ownerUserId
+          AND status IN ('PENDING', 'DUE', 'SNOOZED')
+          AND scheduledAtEpochMillis >= :fromEpochMillis
+        ORDER BY scheduledAtEpochMillis ASC
+        LIMIT 1
+        """,
+    )
+    fun observeNext(ownerUserId: String, fromEpochMillis: Long): Flow<OccurrenceEntity?>
+
+    @Query("SELECT * FROM occurrences WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): OccurrenceEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: OccurrenceEntity)
+
+    @Query(
+        """
+        UPDATE occurrences
+        SET status = :status, completedAtEpochMillis = :completedAtEpochMillis
+        WHERE id = :id
+        """,
+    )
+    suspend fun updateStatus(id: String, status: String, completedAtEpochMillis: Long?)
+
+    @Query("DELETE FROM occurrences WHERE sourceId = :sourceId")
+    suspend fun deleteBySource(sourceId: String)
+}
+
+@Dao
+interface HistoryDao {
+    @Query("SELECT * FROM reminder_history ORDER BY createdAtEpochMillis DESC LIMIT :limit")
+    fun observe(limit: Int): Flow<List<ReminderHistoryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: ReminderHistoryEntity)
+}
+
+@Dao
+interface SyncQueueDao {
+    @Query("SELECT * FROM sync_queue ORDER BY createdAtEpochMillis ASC")
+    fun observePending(): Flow<List<SyncQueueEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun enqueue(entity: SyncQueueEntity)
+
+    @Query("DELETE FROM sync_queue WHERE id = :id")
+    suspend fun remove(id: String)
+
+    @Query(
+        """
+        UPDATE sync_queue
+        SET attempts = attempts + 1, lastError = :error
+        WHERE id = :id
+        """,
+    )
+    suspend fun incrementAttempts(id: String, error: String?)
+}

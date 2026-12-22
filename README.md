@@ -2,7 +2,7 @@
 
 Aplicación Android para ayudar a personas mayores a gestionar recordatorios, medicamentos, agenda e interacción por voz, con un perfil de familiar/cuidador sincronizado.
 
-**Estado actual:** Sprint 1 — infraestructura compilable y navegable.
+**Estado actual:** Sprint 2 — persistencia local (Room) + infraestructura navegable.
 
 ## Requisitos
 
@@ -31,7 +31,9 @@ app/                 # Application, MainActivity, NavHost, selección de perfil
 core/common/         # Tipos compartidos (UserRole, UiState) — JVM puro
 core/design/         # Tema Material3, tipografía grande, botones accesibles
 core/navigation/     # Rutas y pantallas placeholder
-feature/home/        # Home persona mayor
+domain/              # Modelos, contratos de repositorio, casos de uso
+data/                # Room, DAOs, mappers, implementaciones + Hilt
+feature/home/        # Home del usuario
 feature/family/      # Panel familiar
 ```
 
@@ -58,6 +60,11 @@ feature/family/      # Panel familiar
 
 Ver [docs/decisions.md](docs/decisions.md).
 
+## Decisiones de producto
+
+- Roles en UI: **«Soy el usuario»** / **«Soy el familiar»**.
+- Eventos y avisos son **propios de Acompaña** (AlarmManager + Room). No se modifica la app Reloj del sistema. La sincronización con calendarios externos queda como mejora futura opcional.
+
 ## Fuera de alcance (siguientes sprints)
 
-Room, AlarmManager, voz, Firebase, autenticación, sincronización familiar.
+AlarmManager/CRUD UI de recordatorios (Sprint 3), medicamentos/agenda (Sprint 4), voz, Firebase.

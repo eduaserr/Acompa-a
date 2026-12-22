@@ -51,12 +51,14 @@ fun RoleSelectScreen(
             textAlign = TextAlign.Center,
         )
         AcompanhaPrimaryButton(
-            text = "Soy la persona mayor",
+            text = "Soy el usuario",
             onClick = onElderSelected,
+            contentDescription = "Continuar como usuario de la aplicación",
         )
         AcompanhaSecondaryButton(
-            text = "Soy familiar",
+            text = "Soy el familiar",
             onClick = onFamilySelected,
+            contentDescription = "Continuar como familiar o cuidador",
         )
     }
 }
