@@ -10,6 +10,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -167,13 +168,20 @@ fun ReminderManagementScreen(
                 style = MaterialTheme.typography.bodyLarge,
             )
         } else {
-            state.reminders.forEach { reminder ->
-                ReminderItem(
-                    reminder = reminder,
-                    editable = editable,
-                    onEdit = { onEdit(reminder) },
-                    onDelete = { onDelete(reminder) },
-                )
+            val now = System.currentTimeMillis()
+            val future = state.reminders.filter { it.scheduledAtEpochMillis >= now }.sortedBy { it.scheduledAtEpochMillis }
+            val past = state.reminders.filter { it.scheduledAtEpochMillis < now }.sortedByDescending { it.scheduledAtEpochMillis }
+            if (future.isNotEmpty()) {
+                Text("Próximos y futuros", style = MaterialTheme.typography.titleLarge)
+                future.forEach { reminder ->
+                    ReminderItem(reminder, editable, { onEdit(reminder) }, { onDelete(reminder) })
+                }
+            }
+            if (past.isNotEmpty()) {
+                Text("Pasados", style = MaterialTheme.typography.titleLarge)
+                past.forEach { reminder ->
+                    ReminderItem(reminder, editable, { onEdit(reminder) }, { onDelete(reminder) })
+                }
             }
         }
     }
@@ -201,11 +209,12 @@ private fun ReminderItem(
     onDelete: () -> Unit,
 ) {
     var confirmDelete by remember(reminder.id) { mutableStateOf(false) }
+    var detailsOpen by remember(reminder.id) { mutableStateOf(false) }
     val locale = Locale.forLanguageTag("es-ES")
     val date = Instant.ofEpochMilli(reminder.scheduledAtEpochMillis)
         .atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", locale))
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = Modifier.fillMaxWidth().clickable { detailsOpen = true }) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(reminder.title, style = MaterialTheme.typography.titleLarge)
             Text(date, style = MaterialTheme.typography.bodyLarge)
@@ -217,6 +226,21 @@ private fun ReminderItem(
                 }
             }
         }
+    }
+    if (detailsOpen) {
+        AlertDialog(
+            onDismissRequest = { detailsOpen = false },
+            title = { Text(reminder.title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Fecha y hora: $date")
+                    Text("Frecuencia: ${recurrenceLabel(reminder.recurrence)}")
+                    reminder.description?.let { Text("Nota: $it") }
+                    Text(if (reminder.scheduledAtEpochMillis >= System.currentTimeMillis()) "Estado: pendiente/futuro" else "Estado: pasado")
+                }
+            },
+            confirmButton = { TextButton(onClick = { detailsOpen = false }) { Text("Cerrar") } },
+        )
     }
     if (confirmDelete) {
         AlertDialog(

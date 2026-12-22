@@ -153,14 +153,14 @@ class VoiceViewModel @Inject constructor(
         if (medications.size > 1) {
             return "Hay varias tomas pendientes. Confirma cuál toca desde el botón de medicamentos para evitar una acción ambigua."
         }
-        val confirmed = confirmOccurrence(medications.first().id, familyId)
+        val confirmed = confirmOccurrence(medications.first().id, elderId)
         return if (confirmed) "He confirmado la toma pendiente." else "Esa toma ya no está pendiente."
     }
 
     private suspend fun snooze(minutes: Int): String {
         val occurrence = nextOccurrence
             ?: return "No hay una actividad pendiente que pueda posponer."
-        val accepted = snoozeOccurrence(occurrence.id, minutes.toLong(), familyId)
+        val accepted = snoozeOccurrence(occurrence.id, minutes.toLong(), elderId)
         return if (accepted) "He pospuesto ${occurrence.title} $minutes minutos." else "Esa actividad ya no puede posponerse."
     }
 

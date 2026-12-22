@@ -1,5 +1,6 @@
 package es.acompanha.feature.reminders
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -44,6 +45,7 @@ data class ReminderUiState(
 
 @HiltViewModel
 class ReminderViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val ensureLocalUser: EnsureLocalUserUseCase,
     private val observeReminders: ObserveRemindersUseCase,
     private val observePermissions: ObserveSelfManagementPermissionsUseCase,
@@ -58,10 +60,15 @@ class ReminderViewModel @Inject constructor(
     private var ownerUserId: String? = null
     private var actorUserId: String? = null
 
+    private val familyMode = savedStateHandle.get<Boolean>("familyMode") ?: false
+
     init {
         viewModelScope.launch {
             ownerUserId = ensureLocalUser(UserRole.ELDER, "Usuario").id
-            actorUserId = ensureLocalUser(UserRole.FAMILY, "Familiar").id
+            actorUserId = ensureLocalUser(
+                if (familyMode) UserRole.FAMILY else UserRole.ELDER,
+                if (familyMode) "Familiar" else "Usuario",
+            ).id
             launch {
                 observeReminders(ownerUserId!!).collect { reminders ->
                     _uiState.value = _uiState.value.copy(reminders = reminders)

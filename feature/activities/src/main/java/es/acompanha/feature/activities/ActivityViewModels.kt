@@ -1,5 +1,6 @@
 package es.acompanha.feature.activities
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -20,6 +21,7 @@ import es.acompanha.domain.usecase.ObserveSelfManagementPermissionsUseCase
 import es.acompanha.domain.usecase.UpsertEventUseCase
 import es.acompanha.domain.usecase.UpsertMedicationUseCase
 import es.acompanha.domain.repository.HistoryRepository
+import es.acompanha.domain.usecase.ObserveUsersUseCase
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -30,6 +32,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 data class MedicationEditor(
@@ -55,6 +58,7 @@ data class MedicationUiState(
 
 @HiltViewModel
 class MedicationViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val ensureLocalUser: EnsureLocalUserUseCase,
     private val observeMedications: ObserveMedicationsUseCase,
     private val observePermissions: ObserveSelfManagementPermissionsUseCase,
@@ -62,6 +66,7 @@ class MedicationViewModel @Inject constructor(
     private val deleteMedication: DeleteMedicationUseCase,
     private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
+    private val editable = savedStateHandle.get<Boolean>("editable") ?: false
     private val _uiState = MutableStateFlow(MedicationUiState())
     val uiState: StateFlow<MedicationUiState> = _uiState.asStateFlow()
     private var ownerId: String? = null
@@ -70,7 +75,10 @@ class MedicationViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             ownerId = ensureLocalUser(UserRole.ELDER, "Usuario").id
-            actorId = ensureLocalUser(UserRole.FAMILY, "Familiar").id
+            actorId = ensureLocalUser(
+                if (editable) UserRole.FAMILY else UserRole.ELDER,
+                if (editable) "Familiar" else "Usuario",
+            ).id
             launch {
                 observeMedications(ownerId!!).collect { medications ->
                     val items = medications.map { medication ->
@@ -197,6 +205,7 @@ data class CalendarUiState(
 
 @HiltViewModel
 class CalendarViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val ensureLocalUser: EnsureLocalUserUseCase,
     private val observeEvents: ObserveEventsUseCase,
     private val observePermissions: ObserveSelfManagementPermissionsUseCase,
@@ -204,6 +213,7 @@ class CalendarViewModel @Inject constructor(
     private val deleteEvent: DeleteEventUseCase,
     private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
+    private val editable = savedStateHandle.get<Boolean>("editable") ?: false
     private val _uiState = MutableStateFlow(CalendarUiState())
     val uiState: StateFlow<CalendarUiState> = _uiState.asStateFlow()
     private var ownerId: String? = null
@@ -212,7 +222,10 @@ class CalendarViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             ownerId = ensureLocalUser(UserRole.ELDER, "Usuario").id
-            actorId = ensureLocalUser(UserRole.FAMILY, "Familiar").id
+            actorId = ensureLocalUser(
+                if (editable) UserRole.FAMILY else UserRole.ELDER,
+                if (editable) "Familiar" else "Usuario",
+            ).id
             launch {
                 observeEvents(ownerId!!).collect { _uiState.value = _uiState.value.copy(events = it) }
             }
@@ -306,16 +319,29 @@ class CalendarViewModel @Inject constructor(
     private fun fail(message: String) { _uiState.value = _uiState.value.copy(error = message) }
 }
 
-data class HistoryUiState(val entries: List<ReminderHistoryEntry> = emptyList())
+data class HistoryEntryUi(
+    val entry: ReminderHistoryEntry,
+    val actorName: String,
+)
+
+data class HistoryUiState(val entries: List<HistoryEntryUi> = emptyList())
 
 @HiltViewModel
-class HistoryViewModel @Inject constructor(repository: HistoryRepository) : ViewModel() {
+class HistoryViewModel @Inject constructor(
+    repository: HistoryRepository,
+    observeUsers: ObserveUsersUseCase,
+) : ViewModel() {
     private val _uiState = MutableStateFlow(HistoryUiState())
     val uiState: StateFlow<HistoryUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
-            repository.observeHistory().collect { _uiState.value = HistoryUiState(it) }
+            combine(repository.observeHistory(), observeUsers()) { entries, users ->
+                entries.map { entry ->
+                    val actorName = users.firstOrNull { it.id == entry.actorUserId }?.displayName
+                    HistoryEntryUi(entry, actorName ?: entry.actorUserId ?: "Sistema")
+                }
+            }.collect { _uiState.value = HistoryUiState(it) }
         }
     }
 }

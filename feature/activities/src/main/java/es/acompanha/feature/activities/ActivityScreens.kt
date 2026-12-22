@@ -19,6 +19,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -89,6 +90,31 @@ private fun MedicationManagementScreen(
         }
         if (state.items.isEmpty()) {
             Text("Todavía no hay medicamentos registrados.", style = MaterialTheme.typography.bodyLarge)
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = MaterialTheme.shapes.large,
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth()) {
+                        Text("Medicamento", modifier = Modifier.weight(1.2f), style = MaterialTheme.typography.labelLarge)
+                        Text("Horarios", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                        Text("Vigencia", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    }
+                    state.items.forEach { item ->
+                        val times = item.schedules.filter { it.isActive }.joinToString(" · ") {
+                            LocalTime.of(it.timeMinutesFromMidnight / 60, it.timeMinutesFromMidnight % 60).toString().take(5)
+                        }
+                        val end = item.medication.endDateEpochDay?.let { " hasta ${LocalDate.ofEpochDay(it)}" }.orEmpty()
+                        Row(Modifier.fillMaxWidth()) {
+                            Text(item.medication.name, modifier = Modifier.weight(1.2f), style = MaterialTheme.typography.bodyMedium)
+                            Text(times.ifEmpty { "Sin horario" }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text("Desde ${LocalDate.ofEpochDay(item.medication.startDateEpochDay)}$end", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
         }
         state.items.forEach { item ->
             MedicationCard(item, editable, { onEdit(item) }, { onDelete(item) })
@@ -227,8 +253,27 @@ private fun CalendarManagementScreen(
     ) {
         ActivityHeader("Agenda", editable, onBack, onCreate)
         if (state.error != null && state.editor == null) Text(state.error, color = MaterialTheme.colorScheme.error)
-        if (state.events.isEmpty()) Text("Todavía no hay eventos en la agenda.", style = MaterialTheme.typography.bodyLarge)
-        state.events.forEach { event -> EventCard(event, editable, { onEdit(event) }, { onDelete(event) }) }
+        if (state.events.isEmpty()) {
+            Text("Todavía no hay eventos en la agenda.", style = MaterialTheme.typography.bodyLarge)
+        } else {
+            state.events.sortedBy { it.startAtEpochMillis }.groupBy { event ->
+                Instant.ofEpochMilli(event.startAtEpochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+            }.forEach { (date, events) ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.forLanguageTag("es-ES"))),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        events.forEach { event -> EventCard(event, editable, { onEdit(event) }, { onDelete(event) }) }
+                    }
+                }
+            }
+        }
     }
     state.editor?.let { editor -> EventDialog(editor, state.error, state.saving, onChange, onDismiss, onSave) }
 }
@@ -322,13 +367,15 @@ fun HistoryRoute(onBack: () -> Unit, viewModel: HistoryViewModel = hiltViewModel
     ) {
         ActivityHeader("Historial", false, onBack, {})
         if (state.entries.isEmpty()) Text("Todavía no hay acciones registradas.", style = MaterialTheme.typography.bodyLarge)
-        state.entries.forEach { entry ->
+        state.entries.forEach { item ->
+            val entry = item.entry
             val date = Instant.ofEpochMilli(entry.createdAtEpochMillis).atZone(ZoneId.systemDefault())
                 .format(DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("es-ES")))
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(entry.detail ?: entry.sourceId ?: "Actividad", style = MaterialTheme.typography.titleMedium)
                     Text("${entry.action.displayLabel()} · $date", style = MaterialTheme.typography.bodyLarge)
+                    Text("Creado por: ${item.actorName}", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
