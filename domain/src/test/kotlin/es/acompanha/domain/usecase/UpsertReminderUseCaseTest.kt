@@ -9,6 +9,7 @@ import es.acompanha.domain.model.ReminderHistoryEntry
 import es.acompanha.domain.repository.HistoryRepository
 import es.acompanha.domain.repository.OccurrenceRepository
 import es.acompanha.domain.repository.ReminderRepository
+import es.acompanha.domain.scheduler.OccurrenceGenerator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -25,6 +26,7 @@ class UpsertReminderUseCaseTest {
         val occurrences = FakeOccurrenceRepository()
         val history = FakeHistoryRepository()
         val useCase = UpsertReminderUseCase(reminders, occurrences, history)
+        val scheduledAt = System.currentTimeMillis() + 60_000
 
         val reminder = Reminder(
             id = "r1",
@@ -32,7 +34,7 @@ class UpsertReminderUseCaseTest {
             groupId = null,
             title = "Beber agua",
             description = null,
-            scheduledAtEpochMillis = 1_700_000_000_000,
+            scheduledAtEpochMillis = scheduledAt,
             recurrence = RecurrenceType.ONCE,
             weekDaysMask = 0,
             soundKey = null,
@@ -45,8 +47,9 @@ class UpsertReminderUseCaseTest {
         useCase(reminder, actorUserId = "local-user-family")
 
         assertNotNull(reminders.getReminder("r1"))
-        assertNotNull(occurrences.getOccurrence("occ-r1"))
-        assertEquals(OccurrenceStatus.PENDING, occurrences.getOccurrence("occ-r1")!!.status)
+        val occurrence = occurrences.getOccurrence(OccurrenceGenerator.occurrenceId("r1", scheduledAt))
+        assertNotNull(occurrence)
+        assertEquals(OccurrenceStatus.PENDING, occurrence!!.status)
         assertEquals(HistoryAction.CREATED, history.entries.single().action)
     }
 }
@@ -58,6 +61,8 @@ private class FakeReminderRepository : ReminderRepository {
         MutableStateFlow(store.values.filter { it.ownerUserId == ownerUserId })
 
     override suspend fun getReminder(id: String): Reminder? = store[id]
+
+    override suspend fun getActiveReminders(): List<Reminder> = store.values.filter { it.isActive }
 
     override suspend fun upsert(reminder: Reminder) {
         store[reminder.id] = reminder
@@ -82,8 +87,24 @@ private class FakeOccurrenceRepository : OccurrenceRepository {
 
     override suspend fun getOccurrence(id: String): Occurrence? = store[id]
 
+    override suspend fun getSchedulable(fromEpochMillis: Long): List<Occurrence> =
+        store.values.filter {
+            it.status in setOf(OccurrenceStatus.PENDING, OccurrenceStatus.DUE, OccurrenceStatus.SNOOZED) &&
+                it.scheduledAtEpochMillis >= fromEpochMillis
+        }
+
+    override suspend fun getOpenBySource(sourceId: String): List<Occurrence> =
+        store.values.filter {
+            it.sourceId == sourceId &&
+                it.status in setOf(OccurrenceStatus.PENDING, OccurrenceStatus.DUE, OccurrenceStatus.SNOOZED)
+        }
+
     override suspend fun upsert(occurrence: Occurrence) {
         store[occurrence.id] = occurrence
+    }
+
+    override suspend fun upsertAll(occurrences: List<Occurrence>) {
+        occurrences.forEach { store[it.id] = it }
     }
 
     override suspend fun updateStatus(
@@ -99,6 +120,14 @@ private class FakeOccurrenceRepository : OccurrenceRepository {
 
     override suspend fun deleteBySource(sourceId: String) {
         store.entries.removeIf { it.value.sourceId == sourceId }
+    }
+
+    override suspend fun deleteOpenBySource(sourceId: String, fromEpochMillis: Long) {
+        store.entries.removeIf {
+            it.value.sourceId == sourceId &&
+                it.value.status in setOf(OccurrenceStatus.PENDING, OccurrenceStatus.DUE, OccurrenceStatus.SNOOZED) &&
+                it.value.scheduledAtEpochMillis >= fromEpochMillis
+        }
     }
 }
 

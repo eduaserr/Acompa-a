@@ -37,10 +37,14 @@ import es.acompanha.domain.usecase.ConfirmOccurrenceUseCase
 import es.acompanha.domain.usecase.CreateUserUseCase
 import es.acompanha.domain.usecase.DeleteReminderUseCase
 import es.acompanha.domain.usecase.EnsureLocalUserUseCase
+import es.acompanha.domain.usecase.GetReminderUseCase
+import es.acompanha.domain.usecase.MarkOccurrenceDueUseCase
 import es.acompanha.domain.usecase.ObserveNextOccurrenceUseCase
 import es.acompanha.domain.usecase.ObserveRemindersUseCase
 import es.acompanha.domain.usecase.ObserveTodayOccurrencesUseCase
 import es.acompanha.domain.usecase.ObserveUsersUseCase
+import es.acompanha.domain.usecase.RescheduleAllRemindersUseCase
+import es.acompanha.domain.usecase.SnoozeOccurrenceUseCase
 import es.acompanha.domain.usecase.UpsertReminderUseCase
 import javax.inject.Singleton
 
@@ -114,6 +118,9 @@ object UseCaseModule {
     fun provideObserveReminders(repo: ReminderRepository) = ObserveRemindersUseCase(repo)
 
     @Provides
+    fun provideGetReminder(repo: ReminderRepository) = GetReminderUseCase(repo)
+
+    @Provides
     fun provideUpsertReminder(
         reminderRepository: ReminderRepository,
         occurrenceRepository: OccurrenceRepository,
@@ -142,4 +149,22 @@ object UseCaseModule {
         occurrenceRepository: OccurrenceRepository,
         historyRepository: HistoryRepository,
     ) = ConfirmOccurrenceUseCase(occurrenceRepository, historyRepository)
+
+    @Provides
+    fun provideMarkOccurrenceDue(
+        occurrenceRepository: OccurrenceRepository,
+        historyRepository: HistoryRepository,
+    ) = MarkOccurrenceDueUseCase(occurrenceRepository, historyRepository)
+
+    @Provides
+    fun provideSnoozeOccurrence(
+        occurrenceRepository: OccurrenceRepository,
+        historyRepository: HistoryRepository,
+    ) = SnoozeOccurrenceUseCase(occurrenceRepository, historyRepository)
+
+    @Provides
+    fun provideRescheduleAllReminders(
+        reminderRepository: ReminderRepository,
+        occurrenceRepository: OccurrenceRepository,
+    ) = RescheduleAllRemindersUseCase(reminderRepository, occurrenceRepository)
 }

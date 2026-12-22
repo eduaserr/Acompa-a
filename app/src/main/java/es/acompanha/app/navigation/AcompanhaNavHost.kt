@@ -13,6 +13,7 @@ import es.acompanha.core.navigation.PlaceholderScreen
 import es.acompanha.core.navigation.Routes
 import es.acompanha.feature.family.FamilyHomeRoute
 import es.acompanha.feature.home.ElderHomeRoute
+import es.acompanha.feature.reminders.ReminderManagementRoute
 
 @Composable
 fun AcompanhaNavHost(
@@ -62,7 +63,7 @@ fun AcompanhaNavHost(
         composable(Routes.FAMILY_HOME) {
             FamilyHomeRoute(
                 onOpenReminders = {
-                    navController.navigate(Routes.placeholder("Recordatorios"))
+                    navController.navigate(Routes.REMINDERS)
                 },
                 onOpenMedications = {
                     navController.navigate(Routes.placeholder("Medicamentos"))
@@ -80,6 +81,10 @@ fun AcompanhaNavHost(
                     }
                 },
             )
+        }
+
+        composable(Routes.REMINDERS) {
+            ReminderManagementRoute(onBack = { navController.popBackStack() })
         }
 
         composable(

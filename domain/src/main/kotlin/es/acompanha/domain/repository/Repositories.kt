@@ -28,6 +28,7 @@ interface FamilyRepository {
 interface ReminderRepository {
     fun observeReminders(ownerUserId: String): Flow<List<Reminder>>
     suspend fun getReminder(id: String): Reminder?
+    suspend fun getActiveReminders(): List<Reminder>
     suspend fun upsert(reminder: Reminder)
     suspend fun delete(id: String)
 }
@@ -53,9 +54,13 @@ interface OccurrenceRepository {
     fun observeForDay(ownerUserId: String, dayStartMillis: Long, dayEndMillis: Long): Flow<List<Occurrence>>
     fun observeNext(ownerUserId: String, fromEpochMillis: Long): Flow<Occurrence?>
     suspend fun getOccurrence(id: String): Occurrence?
+    suspend fun getSchedulable(fromEpochMillis: Long): List<Occurrence>
+    suspend fun getOpenBySource(sourceId: String): List<Occurrence>
     suspend fun upsert(occurrence: Occurrence)
+    suspend fun upsertAll(occurrences: List<Occurrence>)
     suspend fun updateStatus(id: String, status: OccurrenceStatus, completedAtEpochMillis: Long? = null)
     suspend fun deleteBySource(sourceId: String)
+    suspend fun deleteOpenBySource(sourceId: String, fromEpochMillis: Long)
 }
 
 interface HistoryRepository {

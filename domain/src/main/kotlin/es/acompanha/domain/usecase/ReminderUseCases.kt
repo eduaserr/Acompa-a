@@ -9,6 +9,7 @@ import es.acompanha.domain.model.ReminderHistoryEntry
 import es.acompanha.domain.repository.HistoryRepository
 import es.acompanha.domain.repository.OccurrenceRepository
 import es.acompanha.domain.repository.ReminderRepository
+import es.acompanha.domain.scheduler.OccurrenceGenerator
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
@@ -19,37 +20,36 @@ class ObserveRemindersUseCase(
         reminderRepository.observeReminders(ownerUserId)
 }
 
+class GetReminderUseCase(
+    private val reminderRepository: ReminderRepository,
+) {
+    suspend operator fun invoke(id: String): Reminder? = reminderRepository.getReminder(id)
+}
+
 class UpsertReminderUseCase(
     private val reminderRepository: ReminderRepository,
     private val occurrenceRepository: OccurrenceRepository,
     private val historyRepository: HistoryRepository,
+    private val occurrenceGenerator: OccurrenceGenerator = OccurrenceGenerator(),
 ) {
-    suspend operator fun invoke(reminder: Reminder, actorUserId: String?) {
+    /**
+     * Persiste el recordatorio, regenera ocurrencias abiertas y deja listo el
+     * repositorio para que ReminderScheduler programe alarmas.
+     */
+    suspend operator fun invoke(reminder: Reminder, actorUserId: String?): List<Occurrence> {
         val existing = reminderRepository.getReminder(reminder.id)
         reminderRepository.upsert(reminder)
 
-        // Sprint 2: for ONCE reminders, keep a single occurrence aligned with the schedule.
-        // Recurrence expansion belongs to Sprint 3 (OccurrenceGenerator).
-        val occurrenceId = "occ-${reminder.id}"
-        occurrenceRepository.upsert(
-            Occurrence(
-                id = occurrenceId,
-                sourceType = OccurrenceSourceType.REMINDER,
-                sourceId = reminder.id,
-                ownerUserId = reminder.ownerUserId,
-                title = reminder.title,
-                scheduledAtEpochMillis = reminder.scheduledAtEpochMillis,
-                status = OccurrenceStatus.PENDING,
-                snoozedUntilEpochMillis = null,
-                completedAtEpochMillis = null,
-                notes = reminder.description,
-            ),
-        )
+        occurrenceRepository.deleteOpenBySource(reminder.id, System.currentTimeMillis())
+        val generated = occurrenceGenerator.generate(reminder)
+        if (generated.isNotEmpty()) {
+            occurrenceRepository.upsertAll(generated)
+        }
 
         historyRepository.append(
             ReminderHistoryEntry(
                 id = UUID.randomUUID().toString(),
-                occurrenceId = occurrenceId,
+                occurrenceId = generated.firstOrNull()?.id,
                 sourceType = OccurrenceSourceType.REMINDER,
                 sourceId = reminder.id,
                 action = if (existing == null) HistoryAction.CREATED else HistoryAction.UPDATED,
@@ -58,6 +58,7 @@ class UpsertReminderUseCase(
                 createdAtEpochMillis = System.currentTimeMillis(),
             ),
         )
+        return generated
     }
 }
 
@@ -69,7 +70,7 @@ class DeleteReminderUseCase(
     suspend operator fun invoke(reminderId: String, actorUserId: String?) {
         val existing = reminderRepository.getReminder(reminderId)
         reminderRepository.delete(reminderId)
-        occurrenceRepository.deleteBySource(reminderId)
+        occurrenceRepository.deleteOpenBySource(reminderId, System.currentTimeMillis())
         historyRepository.append(
             ReminderHistoryEntry(
                 id = UUID.randomUUID().toString(),
@@ -107,25 +108,53 @@ class ConfirmOccurrenceUseCase(
     private val occurrenceRepository: OccurrenceRepository,
     private val historyRepository: HistoryRepository,
 ) {
-    suspend operator fun invoke(occurrenceId: String, actorUserId: String?) {
+    suspend operator fun invoke(occurrenceId: String, actorUserId: String?): Boolean {
+        val occurrence = occurrenceRepository.getOccurrence(occurrenceId) ?: return false
+        if (occurrence.status !in setOf(OccurrenceStatus.PENDING, OccurrenceStatus.DUE, OccurrenceStatus.SNOOZED)) {
+            return false
+        }
         val now = System.currentTimeMillis()
         occurrenceRepository.updateStatus(
             id = occurrenceId,
             status = OccurrenceStatus.COMPLETED,
             completedAtEpochMillis = now,
         )
-        val occurrence = occurrenceRepository.getOccurrence(occurrenceId)
         historyRepository.append(
             ReminderHistoryEntry(
                 id = UUID.randomUUID().toString(),
                 occurrenceId = occurrenceId,
-                sourceType = occurrence?.sourceType,
-                sourceId = occurrence?.sourceId,
+                sourceType = occurrence.sourceType,
+                sourceId = occurrence.sourceId,
                 action = HistoryAction.CONFIRMED,
                 actorUserId = actorUserId,
-                detail = occurrence?.title,
+                detail = occurrence.title,
                 createdAtEpochMillis = now,
             ),
         )
+        return true
+    }
+}
+
+class RescheduleAllRemindersUseCase(
+    private val reminderRepository: ReminderRepository,
+    private val occurrenceRepository: OccurrenceRepository,
+    private val occurrenceGenerator: OccurrenceGenerator = OccurrenceGenerator(),
+) {
+    /**
+     * Regenera ocurrencias futuras de todos los recordatorios activos
+     * (p. ej. tras reinicio o cambio de zona horaria).
+     */
+    suspend operator fun invoke(): List<Occurrence> {
+        val now = System.currentTimeMillis()
+        val allGenerated = mutableListOf<Occurrence>()
+        reminderRepository.getActiveReminders().forEach { reminder ->
+            occurrenceRepository.deleteOpenBySource(reminder.id, now)
+            val generated = occurrenceGenerator.generate(reminder, now)
+            if (generated.isNotEmpty()) {
+                occurrenceRepository.upsertAll(generated)
+                allGenerated += generated
+            }
+        }
+        return allGenerated
     }
 }

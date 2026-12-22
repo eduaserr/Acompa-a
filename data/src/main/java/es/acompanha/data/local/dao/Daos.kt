@@ -48,6 +48,9 @@ interface ReminderDao {
     @Query("SELECT * FROM reminders WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): ReminderEntity?
 
+    @Query("SELECT * FROM reminders WHERE isActive = 1")
+    suspend fun getActive(): List<ReminderEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: ReminderEntity)
 
@@ -126,8 +129,30 @@ interface OccurrenceDao {
     @Query("SELECT * FROM occurrences WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): OccurrenceEntity?
 
+    @Query(
+        """
+        SELECT * FROM occurrences
+        WHERE status IN ('PENDING', 'DUE', 'SNOOZED')
+          AND scheduledAtEpochMillis >= :fromEpochMillis
+        ORDER BY scheduledAtEpochMillis ASC
+        """,
+    )
+    suspend fun getSchedulable(fromEpochMillis: Long): List<OccurrenceEntity>
+
+        @Query(
+                """
+                SELECT * FROM occurrences
+                WHERE sourceId = :sourceId
+                    AND status IN ('PENDING', 'DUE', 'SNOOZED')
+                """,
+        )
+        suspend fun getOpenBySource(sourceId: String): List<OccurrenceEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: OccurrenceEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun upsertAll(entities: List<OccurrenceEntity>)
 
     @Query(
         """
@@ -140,6 +165,16 @@ interface OccurrenceDao {
 
     @Query("DELETE FROM occurrences WHERE sourceId = :sourceId")
     suspend fun deleteBySource(sourceId: String)
+
+    @Query(
+        """
+        DELETE FROM occurrences
+        WHERE sourceId = :sourceId
+                    AND status IN ('PENDING', 'DUE', 'SNOOZED')
+                    AND scheduledAtEpochMillis >= :fromEpochMillis
+        """,
+    )
+        suspend fun deleteOpenBySource(sourceId: String, fromEpochMillis: Long)
 }
 
 @Dao

@@ -10,6 +10,7 @@ object Routes {
     const val ROLE_SELECT = "role_select"
     const val ELDER_HOME = "elder_home"
     const val FAMILY_HOME = "family_home"
+    const val REMINDERS = "reminders"
 
     const val PLACEHOLDER_WITH_TITLE = "placeholder/{title}"
 

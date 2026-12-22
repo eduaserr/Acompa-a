@@ -76,7 +76,13 @@ private class FakeOccurrenceRepository : OccurrenceRepository {
 
     override suspend fun getOccurrence(id: String): Occurrence? = null
 
+    override suspend fun getSchedulable(fromEpochMillis: Long): List<Occurrence> = emptyList()
+
+    override suspend fun getOpenBySource(sourceId: String): List<Occurrence> = emptyList()
+
     override suspend fun upsert(occurrence: Occurrence) = Unit
+
+    override suspend fun upsertAll(occurrences: List<Occurrence>) = Unit
 
     override suspend fun updateStatus(
         id: String,
@@ -85,4 +91,6 @@ private class FakeOccurrenceRepository : OccurrenceRepository {
     ) = Unit
 
     override suspend fun deleteBySource(sourceId: String) = Unit
+
+    override suspend fun deleteOpenBySource(sourceId: String, fromEpochMillis: Long) = Unit
 }

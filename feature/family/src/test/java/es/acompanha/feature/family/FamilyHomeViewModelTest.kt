@@ -73,6 +73,8 @@ private class FakeReminderRepository : ReminderRepository {
 
     override suspend fun getReminder(id: String): Reminder? = null
 
+    override suspend fun getActiveReminders(): List<Reminder> = emptyList()
+
     override suspend fun upsert(reminder: Reminder) = Unit
 
     override suspend fun delete(id: String) = Unit
@@ -90,7 +92,13 @@ private class FakeOccurrenceRepository : OccurrenceRepository {
 
     override suspend fun getOccurrence(id: String): Occurrence? = null
 
+    override suspend fun getSchedulable(fromEpochMillis: Long): List<Occurrence> = emptyList()
+
+    override suspend fun getOpenBySource(sourceId: String): List<Occurrence> = emptyList()
+
     override suspend fun upsert(occurrence: Occurrence) = Unit
+
+    override suspend fun upsertAll(occurrences: List<Occurrence>) = Unit
 
     override suspend fun updateStatus(
         id: String,
@@ -99,4 +107,6 @@ private class FakeOccurrenceRepository : OccurrenceRepository {
     ) = Unit
 
     override suspend fun deleteBySource(sourceId: String) = Unit
+
+    override suspend fun deleteOpenBySource(sourceId: String, fromEpochMillis: Long) = Unit
 }

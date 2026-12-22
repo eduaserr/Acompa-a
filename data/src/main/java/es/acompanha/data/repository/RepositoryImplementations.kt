@@ -67,6 +67,9 @@ class ReminderRepositoryImpl @Inject constructor(
 
     override suspend fun getReminder(id: String): Reminder? = reminderDao.getById(id)?.toDomain()
 
+    override suspend fun getActiveReminders(): List<Reminder> =
+        reminderDao.getActive().map { it.toDomain() }
+
     override suspend fun upsert(reminder: Reminder) = reminderDao.upsert(reminder.toEntity())
 
     override suspend fun delete(id: String) = reminderDao.delete(id)
@@ -126,7 +129,16 @@ class OccurrenceRepositoryImpl @Inject constructor(
 
     override suspend fun getOccurrence(id: String): Occurrence? = occurrenceDao.getById(id)?.toDomain()
 
+    override suspend fun getSchedulable(fromEpochMillis: Long): List<Occurrence> =
+        occurrenceDao.getSchedulable(fromEpochMillis).map { it.toDomain() }
+
+    override suspend fun getOpenBySource(sourceId: String): List<Occurrence> =
+        occurrenceDao.getOpenBySource(sourceId).map { it.toDomain() }
+
     override suspend fun upsert(occurrence: Occurrence) = occurrenceDao.upsert(occurrence.toEntity())
+
+    override suspend fun upsertAll(occurrences: List<Occurrence>) =
+        occurrenceDao.upsertAll(occurrences.map { it.toEntity() })
 
     override suspend fun updateStatus(
         id: String,
@@ -135,6 +147,9 @@ class OccurrenceRepositoryImpl @Inject constructor(
     ) = occurrenceDao.updateStatus(id, status.name, completedAtEpochMillis)
 
     override suspend fun deleteBySource(sourceId: String) = occurrenceDao.deleteBySource(sourceId)
+
+    override suspend fun deleteOpenBySource(sourceId: String, fromEpochMillis: Long) =
+        occurrenceDao.deleteOpenBySource(sourceId, fromEpochMillis)
 }
 
 @Singleton

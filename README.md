@@ -2,7 +2,7 @@
 
 Aplicación Android para ayudar a personas mayores a gestionar recordatorios, medicamentos, agenda e interacción por voz, con un perfil de familiar/cuidador sincronizado.
 
-**Estado actual:** Sprint 2 — persistencia local (Room) + infraestructura navegable.
+**Estado actual:** Sprint 3 — recordatorios locales con recurrencias, notificaciones y recuperación de alarmas.
 
 ## Requisitos
 
@@ -31,18 +31,22 @@ app/                 # Application, MainActivity, NavHost, selección de perfil
 core/common/         # Tipos compartidos (UserRole, UiState) — JVM puro
 core/design/         # Tema Material3, tipografía grande, botones accesibles
 core/navigation/     # Rutas y pantallas placeholder
+core/notifications/  # Canales y notificaciones de recordatorios
+core/scheduler/     # AlarmManager, receivers y restauración de alarmas
 domain/              # Modelos, contratos de repositorio, casos de uso
 data/                # Room, DAOs, mappers, implementaciones + Hilt
 feature/home/        # Home del usuario
 feature/family/      # Panel familiar
+feature/reminders/   # CRUD de recordatorios y recurrencias
 ```
 
 ## Navegación
 
 1. Selección de perfil → Persona mayor | Familiar
 2. Home elder: saludo, fecha, próximo recordatorio (placeholder), accesos
-3. Home family: resumen diario (placeholder), accesos de administración
-4. Botones de features futuras abren pantallas “Próximamente” (navegación real)
+3. Home family: resumen diario y acceso a la gestión de recordatorios
+4. Recordatorios: crear, editar, eliminar y configurar recurrencias
+5. Las notificaciones permiten confirmar o posponer una ocurrencia
 
 ## Stack
 
@@ -65,6 +69,8 @@ Ver [docs/decisions.md](docs/decisions.md).
 - Roles en UI: **«Soy el usuario»** / **«Soy el familiar»**.
 - Eventos y avisos son **propios de Acompaña** (AlarmManager + Room). No se modifica la app Reloj del sistema. La sincronización con calendarios externos queda como mejora futura opcional.
 
-## Fuera de alcance (siguientes sprints)
+## Alcance actual y siguientes sprints
 
-AlarmManager/CRUD UI de recordatorios (Sprint 3), medicamentos/agenda (Sprint 4), voz, Firebase.
+El Sprint 3 programa alarmas locales offline mediante AlarmManager, recupera horarios al iniciar, reiniciar o cambiar la hora/zona horaria, y usa notificaciones propias de Acompaña. Android puede retrasar avisos según permisos, ahorro de batería o políticas del fabricante; no se garantiza la ejecución con el dispositivo apagado.
+
+Siguiente: medicamentos y agenda (Sprint 4), voz (Sprint 5), sincronización remota (Sprint 6) y calidad/preparación de producción (Sprint 7).
