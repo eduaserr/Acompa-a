@@ -1,6 +1,7 @@
 package es.acompanha.feature.activities
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +37,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.acompanha.domain.model.Event
 import es.acompanha.domain.model.Medication
 import es.acompanha.domain.model.RecurrenceType
+import es.acompanha.domain.model.Occurrence
+import es.acompanha.domain.model.OccurrenceSourceType
+import es.acompanha.domain.model.OccurrenceStatus
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -57,6 +61,7 @@ fun MedicationManagementRoute(
         onCreate = viewModel::create,
         onEdit = viewModel::edit,
         onDelete = viewModel::delete,
+        onConfirmDose = viewModel::confirmDose,
         onChange = viewModel::change,
         onDismiss = viewModel::dismiss,
         onSave = viewModel::save,
@@ -71,6 +76,7 @@ private fun MedicationManagementScreen(
     onCreate: () -> Unit,
     onEdit: (MedicationItem) -> Unit,
     onDelete: (MedicationItem) -> Unit,
+    onConfirmDose: (Occurrence) -> Unit,
     onChange: (MedicationEditor) -> Unit,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
@@ -88,7 +94,9 @@ private fun MedicationManagementScreen(
         if (state.error != null && state.editor == null) {
             Text(state.error, color = MaterialTheme.colorScheme.error)
         }
-        if (state.items.isEmpty()) {
+        if (!state.loaded) {
+            Text("Cargando medicamentos…", style = MaterialTheme.typography.bodyLarge)
+        } else if (state.items.isEmpty()) {
             Text("Todavía no hay medicamentos registrados.", style = MaterialTheme.typography.bodyLarge)
         } else {
             Surface(
@@ -117,7 +125,14 @@ private fun MedicationManagementScreen(
             }
         }
         state.items.forEach { item ->
-            MedicationCard(item, editable, { onEdit(item) }, { onDelete(item) })
+            MedicationCard(
+                item,
+                editable,
+                state.todayOccurrences,
+                { onEdit(item) },
+                { onDelete(item) },
+                onConfirmDose,
+            )
         }
     }
     state.editor?.let { editor ->
@@ -129,8 +144,10 @@ private fun MedicationManagementScreen(
 private fun MedicationCard(
     item: MedicationItem,
     editable: Boolean,
+    todayOccurrences: List<Occurrence>,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onConfirmDose: (Occurrence) -> Unit,
 ) {
     var confirmDelete by remember(item.medication.id) { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth()) {
@@ -148,6 +165,24 @@ private fun MedicationCard(
                     (item.medication.endDateEpochDay?.let { " hasta ${LocalDate.ofEpochDay(it)}" } ?: ""),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            val doseOccurrences = todayOccurrences.filter {
+                it.sourceType == OccurrenceSourceType.MEDICATION && it.sourceId == item.medication.id
+            }.sortedBy { it.scheduledAtEpochMillis }
+            doseOccurrences.forEach { occurrence ->
+                val time = Instant.ofEpochMilli(occurrence.scheduledAtEpochMillis)
+                    .atZone(ZoneId.systemDefault()).toLocalTime()
+                val pending = occurrence.status == OccurrenceStatus.PENDING || occurrence.status == OccurrenceStatus.DUE
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("${periodLabel(time)} · ${time.toString().take(5)}", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (occurrence.status == OccurrenceStatus.COMPLETED) "Confirmada" else if (pending) "Pendiente de confirmar" else occurrence.status.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    if (pending) TextButton(onClick = { onConfirmDose(occurrence) }) { Text("Ya la he tomado") }
+                }
+            }
             if (editable) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = onEdit) { Text("Editar") }
@@ -252,8 +287,11 @@ private fun CalendarManagementScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ActivityHeader("Agenda", editable, onBack, onCreate)
+        CalendarWeekStrip(state.events)
         if (state.error != null && state.editor == null) Text(state.error, color = MaterialTheme.colorScheme.error)
-        if (state.events.isEmpty()) {
+        if (!state.loaded) {
+            Text("Cargando agenda…", style = MaterialTheme.typography.bodyLarge)
+        } else if (state.events.isEmpty()) {
             Text("Todavía no hay eventos en la agenda.", style = MaterialTheme.typography.bodyLarge)
         } else {
             state.events.sortedBy { it.startAtEpochMillis }.groupBy { event ->
@@ -383,6 +421,43 @@ fun HistoryRoute(onBack: () -> Unit, viewModel: HistoryViewModel = hiltViewModel
 }
 
 @Composable
+private fun CalendarWeekStrip(events: List<Event>) {
+    val today = LocalDate.now()
+    val locale = Locale.forLanguageTag("es-ES")
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        (-3..3).forEach { offset ->
+            val date = today.plusDays(offset.toLong())
+            val count = events.count { event ->
+                Instant.ofEpochMilli(event.startAtEpochMillis)
+                    .atZone(ZoneId.systemDefault()).toLocalDate() == date
+            }
+            Surface(
+                modifier = Modifier,
+                color = if (offset == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    Text(
+                        date.format(DateTimeFormatter.ofPattern("EEE", locale)).replace(".", "").uppercase(locale),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (offset == 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        date.dayOfMonth.toString(),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = if (offset == 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text("${count}", style = MaterialTheme.typography.labelSmall, color = if (offset == 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ActivityHeader(title: String, editable: Boolean, onBack: () -> Unit, onCreate: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         TextButton(onClick = onBack) { Text("Volver") }
@@ -406,6 +481,14 @@ private fun WeekdaySelector(mask: Int, onMaskChange: (Int) -> Unit) {
             }
         }
     }
+}
+
+private fun periodLabel(time: LocalTime): String = when (time.hour) {
+    in 0..4 -> "Madrugada"
+    in 5..11 -> "Mañana"
+    12 -> "Mediodía"
+    in 13..19 -> "Tarde"
+    else -> "Noche"
 }
 
 private fun recurrenceLabel(recurrence: RecurrenceType): String = when (recurrence) {

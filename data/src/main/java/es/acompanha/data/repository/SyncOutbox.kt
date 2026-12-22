@@ -101,6 +101,7 @@ internal fun Occurrence.toSyncJson() = JSONObject()
     .put("status", status.name)
     .put("snoozedUntilEpochMillis", snoozedUntilEpochMillis ?: JSONObject.NULL)
     .put("completedAtEpochMillis", completedAtEpochMillis ?: JSONObject.NULL)
+    .put("notificationEnabled", notificationEnabled)
     .put("notes", notes ?: JSONObject.NULL)
 
 internal fun ReminderHistoryEntry.toSyncJson() = JSONObject()

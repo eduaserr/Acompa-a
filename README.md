@@ -2,7 +2,7 @@
 
 Aplicación Android para ayudar a personas mayores a gestionar recordatorios, medicamentos, agenda e interacción por voz, con un perfil de familiar/cuidador sincronizado.
 
-**Estado actual:** Sprint 7.2 — calidad, historial con actor, recordatorios pasados/futuros y agenda cronológica verificadas.
+**Estado actual:** Versión 0.8.0 — gestión integrada de medicamentos, recordatorios, agenda, voz local y contactos.
 
 El Sprint 6 mantiene una outbox Room y WorkManager para cambios offline. La vinculación puede representarse localmente con códigos; Cloud Firestore, autenticación y vínculos reales entre dispositivos requieren el proyecto Firebase externo. No se debe considerar activa la sincronización remota hasta incorporar el archivo de configuración y reglas de seguridad.
 
@@ -56,6 +56,11 @@ core/sync/           # Outbox, WorkManager y preparación de sincronización rem
 5. Medicamentos: horarios, días de administración, fechas y confirmación de tomas
 6. Agenda: eventos recurrentes y avisos anticipados
 7. Historial: acciones de programación, avisos, confirmación y cambios
+8. Medicamentos: confirmar cada toma por franja horaria y día
+9. Recordatorios: próximos medicamentos/eventos con alarma individual
+10. Agenda: semana visible y eventos agrupados por fecha
+11. Voz: consultas de hoy/próxima actividad y creación con confirmación
+12. Contactos: guardar teléfono, llamar y abrir WhatsApp
 
 ## Stack
 

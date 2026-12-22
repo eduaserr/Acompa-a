@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import es.acompanha.data.local.entity.EventEntity
 import es.acompanha.data.local.entity.AutonomyPermissionsEntity
+import es.acompanha.data.local.entity.ContactEntity
 import es.acompanha.data.local.entity.FamilyLinkEntity
 import es.acompanha.data.local.entity.FamilyGroupEntity
 import es.acompanha.data.local.entity.GroupMemberEntity
@@ -164,6 +165,17 @@ interface OccurrenceDao {
     )
     fun observeNext(ownerUserId: String, fromEpochMillis: Long): Flow<OccurrenceEntity?>
 
+    @Query(
+        """
+        SELECT * FROM occurrences
+        WHERE ownerUserId = :ownerUserId
+          AND status IN ('PENDING', 'DUE', 'SNOOZED')
+          AND scheduledAtEpochMillis >= :fromEpochMillis
+        ORDER BY scheduledAtEpochMillis ASC
+        """,
+    )
+    fun observeUpcoming(ownerUserId: String, fromEpochMillis: Long): Flow<List<OccurrenceEntity>>
+
     @Query("SELECT * FROM occurrences WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): OccurrenceEntity?
 
@@ -201,6 +213,9 @@ interface OccurrenceDao {
     )
     suspend fun updateStatus(id: String, status: String, completedAtEpochMillis: Long?)
 
+    @Query("UPDATE occurrences SET notificationEnabled = :enabled WHERE id = :id")
+    suspend fun setNotificationEnabled(id: String, enabled: Boolean)
+
     @Query("DELETE FROM occurrences WHERE sourceId = :sourceId")
     suspend fun deleteBySource(sourceId: String)
 
@@ -213,6 +228,21 @@ interface OccurrenceDao {
         """,
     )
     suspend fun deleteOpenBySource(sourceId: String, fromEpochMillis: Long)
+}
+
+@Dao
+interface ContactDao {
+    @Query("SELECT * FROM contacts ORDER BY name COLLATE NOCASE ASC")
+    fun observeAll(): Flow<List<ContactEntity>>
+
+    @Query("SELECT * FROM contacts WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): ContactEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: ContactEntity)
+
+    @Query("DELETE FROM contacts WHERE id = :id")
+    suspend fun delete(id: String)
 }
 
 @Dao

@@ -32,6 +32,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -100,6 +102,7 @@ fun ReminderManagementRoute(
         onEditorChange = viewModel::updateEditor,
         onDismissEditor = viewModel::dismissEditor,
         onSave = viewModel::saveReminder,
+        onSetAlarm = viewModel::setAlarm,
     )
 }
 
@@ -118,6 +121,7 @@ fun ReminderManagementScreen(
     onEditorChange: (ReminderEditorState) -> Unit,
     onDismissEditor: () -> Unit,
     onSave: () -> Unit,
+    onSetAlarm: (es.acompanha.domain.model.Occurrence, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -154,6 +158,31 @@ fun ReminderManagementScreen(
                 }
             }
         }
+        if (state.occurrences.isNotEmpty()) {
+            Text("Próximos eventos", style = MaterialTheme.typography.titleLarge)
+            state.occurrences.take(30).forEach { occurrence ->
+                val date = Instant.ofEpochMilli(occurrence.scheduledAtEpochMillis)
+                    .atZone(ZoneId.systemDefault())
+                    .format(DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.forLanguageTag("es-ES")))
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(occurrence.title, style = MaterialTheme.typography.titleMedium)
+                            Text(date, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Switch(
+                            checked = occurrence.notificationEnabled,
+                            onCheckedChange = { onSetAlarm(occurrence, it) },
+                            modifier = Modifier.semantics { contentDescription = "Notificar ${occurrence.title}" },
+                        )
+                    }
+                }
+            }
+        }
         Text(
             "Los avisos se gestionan en Acompaña y funcionan sin conexión. Android puede ajustar su puntualidad según los permisos y el ahorro de batería.",
             style = MaterialTheme.typography.bodyMedium,
@@ -162,7 +191,9 @@ fun ReminderManagementScreen(
         if (state.error != null && state.editor == null) {
             Text(state.error, color = MaterialTheme.colorScheme.error)
         }
-        if (state.reminders.isEmpty()) {
+        if (!state.loaded) {
+            Text("Cargando recordatorios…", style = MaterialTheme.typography.bodyLarge)
+        } else if (state.reminders.isEmpty()) {
             Text(
                 "Todavía no hay recordatorios. Añade uno para empezar.",
                 style = MaterialTheme.typography.bodyLarge,

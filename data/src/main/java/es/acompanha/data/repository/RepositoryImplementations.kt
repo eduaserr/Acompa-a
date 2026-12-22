@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import es.acompanha.data.local.AcompanhaDatabase
 import es.acompanha.data.local.dao.EventDao
 import es.acompanha.data.local.dao.AutonomyDao
+import es.acompanha.data.local.dao.ContactDao
 import es.acompanha.data.local.dao.FamilyLinkDao
 import es.acompanha.data.local.dao.FamilyDao
 import es.acompanha.data.local.dao.HistoryDao
@@ -16,6 +17,7 @@ import es.acompanha.data.mapper.toDomain
 import es.acompanha.data.mapper.toEntity
 import es.acompanha.domain.model.Event
 import es.acompanha.domain.model.SelfManagementPermissions
+import es.acompanha.domain.model.Contact
 import es.acompanha.domain.model.FamilyLink
 import es.acompanha.domain.model.FamilyGroup
 import es.acompanha.domain.model.GroupMember
@@ -30,6 +32,7 @@ import es.acompanha.domain.model.User
 import es.acompanha.domain.model.SyncOperation
 import es.acompanha.domain.repository.EventRepository
 import es.acompanha.domain.repository.AutonomyRepository
+import es.acompanha.domain.repository.ContactRepository
 import es.acompanha.domain.repository.FamilyLinkRepository
 import es.acompanha.domain.repository.FamilyRepository
 import es.acompanha.domain.repository.HistoryRepository
@@ -133,6 +136,18 @@ class FamilyLinkRepositoryImpl @Inject constructor(
             )
         }
     }
+}
+
+@Singleton
+class ContactRepositoryImpl @Inject constructor(
+    private val contactDao: ContactDao,
+) : ContactRepository {
+    override fun observeContacts(): Flow<List<Contact>> =
+        contactDao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    override suspend fun upsert(contact: Contact) = contactDao.upsert(contact.toEntity())
+
+    override suspend fun delete(id: String) = contactDao.delete(id)
 }
 
 @Singleton
@@ -253,6 +268,9 @@ class OccurrenceRepositoryImpl @Inject constructor(
         occurrenceDao.observeForDay(ownerUserId, dayStartMillis, dayEndMillis)
             .map { list -> list.map { it.toDomain() } }
 
+    override fun observeUpcoming(ownerUserId: String, fromEpochMillis: Long): Flow<List<Occurrence>> =
+        occurrenceDao.observeUpcoming(ownerUserId, fromEpochMillis).map { list -> list.map { it.toDomain() } }
+
     override fun observeNext(ownerUserId: String, fromEpochMillis: Long): Flow<Occurrence?> =
         occurrenceDao.observeNext(ownerUserId, fromEpochMillis).map { it?.toDomain() }
 
@@ -278,6 +296,9 @@ class OccurrenceRepositoryImpl @Inject constructor(
 
     override suspend fun upsertAll(occurrences: List<Occurrence>) =
         occurrenceDao.upsertAll(occurrences.map { it.toEntity() })
+
+    override suspend fun setNotificationEnabled(id: String, enabled: Boolean) =
+        occurrenceDao.setNotificationEnabled(id, enabled)
 
     override suspend fun updateStatus(
         id: String,

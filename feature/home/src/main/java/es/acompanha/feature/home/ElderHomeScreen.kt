@@ -30,6 +30,7 @@ fun ElderHomeRoute(
     onOpenMedications: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenVoice: () -> Unit,
+    onOpenContacts: () -> Unit,
     onChangeRole: () -> Unit,
     viewModel: ElderHomeViewModel = hiltViewModel(),
 ) {
@@ -40,6 +41,7 @@ fun ElderHomeRoute(
         onOpenMedications = onOpenMedications,
         onOpenCalendar = onOpenCalendar,
         onOpenVoice = onOpenVoice,
+        onOpenContacts = onOpenContacts,
         onChangeRole = onChangeRole,
     )
 }
@@ -51,6 +53,7 @@ fun ElderHomeScreen(
     onOpenMedications: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenVoice: () -> Unit,
+    onOpenContacts: () -> Unit,
     onChangeRole: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -139,6 +142,10 @@ fun ElderHomeScreen(
         AcompanhaSecondaryButton(
             text = "Agenda",
             onClick = onOpenCalendar,
+        )
+        AcompanhaSecondaryButton(
+            text = "Contactos",
+            onClick = onOpenContacts,
         )
         AcompanhaSecondaryButton(
             text = "Cambiar perfil",

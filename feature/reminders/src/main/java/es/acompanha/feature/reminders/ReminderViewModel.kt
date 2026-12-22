@@ -8,7 +8,10 @@ import es.acompanha.core.common.UserRole
 import es.acompanha.core.scheduler.ReminderScheduler
 import es.acompanha.domain.model.RecurrenceType
 import es.acompanha.domain.model.Reminder
+import es.acompanha.domain.model.Occurrence
 import es.acompanha.domain.usecase.ObserveSelfManagementPermissionsUseCase
+import es.acompanha.domain.usecase.ObserveUpcomingOccurrencesUseCase
+import es.acompanha.domain.usecase.SetOccurrenceNotificationUseCase
 import es.acompanha.domain.scheduler.OccurrenceGenerator
 import es.acompanha.domain.usecase.DeleteReminderUseCase
 import es.acompanha.domain.usecase.EnsureLocalUserUseCase
@@ -37,6 +40,8 @@ data class ReminderEditorState(
 
 data class ReminderUiState(
     val reminders: List<Reminder> = emptyList(),
+    val occurrences: List<Occurrence> = emptyList(),
+    val loaded: Boolean = false,
     val canSelfManage: Boolean = false,
     val editor: ReminderEditorState? = null,
     val error: String? = null,
@@ -49,6 +54,8 @@ class ReminderViewModel @Inject constructor(
     private val ensureLocalUser: EnsureLocalUserUseCase,
     private val observeReminders: ObserveRemindersUseCase,
     private val observePermissions: ObserveSelfManagementPermissionsUseCase,
+    private val observeUpcoming: ObserveUpcomingOccurrencesUseCase,
+    private val setOccurrenceNotification: SetOccurrenceNotificationUseCase,
     private val upsertReminder: UpsertReminderUseCase,
     private val deleteReminder: DeleteReminderUseCase,
     private val reminderScheduler: ReminderScheduler,
@@ -71,7 +78,12 @@ class ReminderViewModel @Inject constructor(
             ).id
             launch {
                 observeReminders(ownerUserId!!).collect { reminders ->
-                    _uiState.value = _uiState.value.copy(reminders = reminders)
+                    _uiState.value = _uiState.value.copy(reminders = reminders, loaded = true)
+                }
+            }
+            launch {
+                observeUpcoming(ownerUserId!!, System.currentTimeMillis()).collect { occurrences ->
+                    _uiState.value = _uiState.value.copy(occurrences = occurrences)
                 }
             }
             launch {
@@ -107,6 +119,10 @@ class ReminderViewModel @Inject constructor(
 
     fun updateEditor(editor: ReminderEditorState) {
         _uiState.value = _uiState.value.copy(editor = editor, error = null)
+    }
+
+    fun setAlarm(occurrence: Occurrence, enabled: Boolean) {
+        viewModelScope.launch { setOccurrenceNotification(occurrence.id, enabled) }
     }
 
     fun dismissEditor() {

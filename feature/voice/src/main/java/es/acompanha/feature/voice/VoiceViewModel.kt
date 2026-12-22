@@ -14,13 +14,20 @@ import es.acompanha.domain.usecase.EnsureLocalUserUseCase
 import es.acompanha.domain.usecase.ObserveNextOccurrenceUseCase
 import es.acompanha.domain.usecase.ObserveTodayOccurrencesUseCase
 import es.acompanha.domain.usecase.SnoozeOccurrenceUseCase
+import es.acompanha.domain.usecase.UpsertEventUseCase
+import es.acompanha.domain.usecase.UpsertMedicationUseCase
 import es.acompanha.domain.voice.VoiceCommand
 import es.acompanha.domain.voice.VoiceCommandParser
+import es.acompanha.domain.model.Event
+import es.acompanha.domain.model.Medication
+import es.acompanha.domain.model.MedicationSchedule
+import es.acompanha.domain.model.RecurrenceType
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +49,8 @@ class VoiceViewModel @Inject constructor(
     private val observeNextOccurrence: ObserveNextOccurrenceUseCase,
     private val confirmOccurrence: ConfirmOccurrenceUseCase,
     private val snoozeOccurrence: SnoozeOccurrenceUseCase,
+    private val upsertEvent: UpsertEventUseCase,
+    private val upsertMedication: UpsertMedicationUseCase,
     private val voiceRecognizer: VoiceRecognizer,
     private val voiceSpeaker: VoiceSpeaker,
 ) : ViewModel() {
@@ -52,6 +61,7 @@ class VoiceViewModel @Inject constructor(
     private var nextOccurrence: Occurrence? = null
     private var elderId: String? = null
     private var familyId: String? = null
+    private var pendingCommand: VoiceCommand? = null
 
     private val _uiState = MutableStateFlow(VoiceUiState())
     val uiState: StateFlow<VoiceUiState> = _uiState.asStateFlow()
@@ -114,6 +124,9 @@ class VoiceViewModel @Inject constructor(
                 VoiceCommand.NextActivity -> nextActivity()
                 VoiceCommand.ConfirmMedication -> confirmMedication()
                 is VoiceCommand.Snooze -> snooze(command.minutes)
+                is VoiceCommand.CreateEvent -> prepareCreateEvent(command.title)
+                is VoiceCommand.CreateMedication -> prepareCreateMedication(command.name)
+                VoiceCommand.ConfirmPending -> confirmPending()
                 is VoiceCommand.Unknown -> "No entendí una orden segura. Puedes decir: qué tengo que hacer hoy, qué me toca ahora, o ya he tomado la medicación."
             }
             showResponse(response)
@@ -155,6 +168,72 @@ class VoiceViewModel @Inject constructor(
         }
         val confirmed = confirmOccurrence(medications.first().id, elderId)
         return if (confirmed) "He confirmado la toma pendiente." else "Esa toma ya no está pendiente."
+    }
+
+    private fun prepareCreateEvent(title: String): String {
+        pendingCommand = VoiceCommand.CreateEvent(title)
+        return "He entendido que quieres crear el evento $title mañana a las diez. Di confirmar para guardarlo."
+    }
+
+    private fun prepareCreateMedication(name: String): String {
+        pendingCommand = VoiceCommand.CreateMedication(name)
+        return "He entendido que quieres añadir el medicamento $name mañana a las nueve. Di confirmar para guardarlo."
+    }
+
+    private suspend fun confirmPending(): String {
+        val command = pendingCommand ?: return "No hay ninguna acción pendiente de confirmar."
+        pendingCommand = null
+        val ownerId = elderId ?: return "El perfil local todavía no está listo."
+        val now = System.currentTimeMillis()
+        return when (command) {
+            is VoiceCommand.CreateEvent -> {
+                val start = LocalDate.now(zone).plusDays(1).atTime(10, 0)
+                    .atZone(zone).toInstant().toEpochMilli()
+                upsertEvent(
+                    Event(
+                        id = UUID.randomUUID().toString(),
+                        ownerUserId = ownerId,
+                        groupId = null,
+                        title = command.title,
+                        description = "Creado mediante voz",
+                        startAtEpochMillis = start,
+                        endAtEpochMillis = null,
+                        recurrence = RecurrenceType.ONCE,
+                        weekDaysMask = 0,
+                        advanceNoticeMinutes = 30,
+                        isActive = true,
+                        createdAtEpochMillis = now,
+                        updatedAtEpochMillis = now,
+                        version = 1,
+                    ),
+                    elderId,
+                )
+                "He creado el evento ${command.title} mañana a las diez."
+            }
+            is VoiceCommand.CreateMedication -> {
+                val medicationId = UUID.randomUUID().toString()
+                upsertMedication(
+                    Medication(
+                        id = medicationId,
+                        ownerUserId = ownerId,
+                        groupId = null,
+                        name = command.name,
+                        description = null,
+                        instructions = "Pauta creada mediante voz; revisa la hora y las instrucciones.",
+                        startDateEpochDay = LocalDate.now(zone).plusDays(1).toEpochDay(),
+                        endDateEpochDay = null,
+                        isActive = true,
+                        createdAtEpochMillis = now,
+                        updatedAtEpochMillis = now,
+                        version = 1,
+                    ),
+                    listOf(MedicationSchedule("$medicationId-540", medicationId, 540, 127, true)),
+                    elderId,
+                )
+                "He añadido el medicamento ${command.name} para mañana a las nueve. Revisa la pauta antes de tomarla."
+            }
+            else -> "No hay una creación pendiente."
+        }
     }
 
     private suspend fun snooze(minutes: Int): String {

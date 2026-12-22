@@ -97,6 +97,21 @@ class ObserveTodayOccurrencesUseCase(
         occurrenceRepository.observeForDay(ownerUserId, dayStartMillis, dayEndMillis)
 }
 
+class ObserveUpcomingOccurrencesUseCase(
+    private val occurrenceRepository: OccurrenceRepository,
+) {
+    operator fun invoke(ownerUserId: String, fromEpochMillis: Long): Flow<List<Occurrence>> =
+        occurrenceRepository.observeUpcoming(ownerUserId, fromEpochMillis)
+}
+
+class SetOccurrenceNotificationUseCase(
+    private val occurrenceRepository: OccurrenceRepository,
+) {
+    suspend operator fun invoke(occurrenceId: String, enabled: Boolean) {
+        occurrenceRepository.setNotificationEnabled(occurrenceId, enabled)
+    }
+}
+
 class ObserveNextOccurrenceUseCase(
     private val occurrenceRepository: OccurrenceRepository,
 ) {

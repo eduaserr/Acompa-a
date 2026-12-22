@@ -16,6 +16,7 @@ import es.acompanha.core.navigation.Routes
 import es.acompanha.feature.family.FamilyHomeRoute
 import es.acompanha.feature.family.AutonomySettingsRoute
 import es.acompanha.feature.family.FamilyLinkRoute
+import es.acompanha.feature.family.ContactsRoute
 import es.acompanha.feature.activities.CalendarManagementRoute
 import es.acompanha.feature.activities.HistoryRoute
 import es.acompanha.feature.activities.MedicationManagementRoute
@@ -74,6 +75,9 @@ fun AcompanhaNavHost(
                 onOpenVoice = {
                     navController.navigate(Routes.VOICE)
                 },
+                onOpenContacts = {
+                    navController.navigate(Routes.CONTACTS)
+                },
                 onChangeRole = {
                     profilePreferences.edit().remove("role").apply()
                     navController.navigate(Routes.ROLE_SELECT) {
@@ -98,6 +102,9 @@ fun AcompanhaNavHost(
                 onOpenHistory = {
                     navController.navigate(Routes.HISTORY)
                 },
+                onOpenContacts = {
+                    navController.navigate(Routes.CONTACTS)
+                },
                 onManageAutonomy = {
                     navController.navigate(Routes.AUTONOMY_SETTINGS)
                 },
@@ -120,6 +127,13 @@ fun AcompanhaNavHost(
         ) { entry ->
             ReminderManagementRoute(
                 familyMode = entry.arguments?.getBoolean("familyMode") ?: false,
+                onBack = { navController.popBackStack() },
+            )
+        }
+
+        composable(Routes.CONTACTS) {
+            ContactsRoute(
+                editable = true,
                 onBack = { navController.popBackStack() },
             )
         }

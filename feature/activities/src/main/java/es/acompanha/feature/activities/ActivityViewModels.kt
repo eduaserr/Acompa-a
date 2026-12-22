@@ -11,12 +11,17 @@ import es.acompanha.domain.model.HistoryAction
 import es.acompanha.domain.model.Medication
 import es.acompanha.domain.model.MedicationSchedule
 import es.acompanha.domain.model.RecurrenceType
+import es.acompanha.domain.model.Occurrence
+import es.acompanha.domain.model.OccurrenceStatus
+import es.acompanha.domain.model.OccurrenceSourceType
 import es.acompanha.domain.model.ReminderHistoryEntry
 import es.acompanha.domain.usecase.DeleteEventUseCase
 import es.acompanha.domain.usecase.DeleteMedicationUseCase
 import es.acompanha.domain.usecase.EnsureLocalUserUseCase
 import es.acompanha.domain.usecase.ObserveEventsUseCase
 import es.acompanha.domain.usecase.ObserveMedicationsUseCase
+import es.acompanha.domain.usecase.ObserveTodayOccurrencesUseCase
+import es.acompanha.domain.usecase.ConfirmOccurrenceUseCase
 import es.acompanha.domain.usecase.ObserveSelfManagementPermissionsUseCase
 import es.acompanha.domain.usecase.UpsertEventUseCase
 import es.acompanha.domain.usecase.UpsertMedicationUseCase
@@ -50,6 +55,8 @@ data class MedicationItem(val medication: Medication, val schedules: List<Medica
 
 data class MedicationUiState(
     val items: List<MedicationItem> = emptyList(),
+    val loaded: Boolean = false,
+    val todayOccurrences: List<Occurrence> = emptyList(),
     val canSelfManage: Boolean = false,
     val editor: MedicationEditor? = null,
     val error: String? = null,
@@ -64,6 +71,8 @@ class MedicationViewModel @Inject constructor(
     private val observePermissions: ObserveSelfManagementPermissionsUseCase,
     private val upsertMedication: UpsertMedicationUseCase,
     private val deleteMedication: DeleteMedicationUseCase,
+    private val observeTodayOccurrences: ObserveTodayOccurrencesUseCase,
+    private val confirmOccurrence: ConfirmOccurrenceUseCase,
     private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
     private val editable = savedStateHandle.get<Boolean>("editable") ?: false
@@ -84,7 +93,18 @@ class MedicationViewModel @Inject constructor(
                     val items = medications.map { medication ->
                         MedicationItem(medication, upsertMedication.schedules(medication.id))
                     }
-                    _uiState.value = _uiState.value.copy(items = items)
+                    _uiState.value = _uiState.value.copy(items = items, loaded = true)
+                }
+            }
+            launch {
+                val today = LocalDate.now()
+                val zone = ZoneId.systemDefault()
+                observeTodayOccurrences(
+                    ownerId!!,
+                    today.atStartOfDay(zone).toInstant().toEpochMilli(),
+                    today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(),
+                ).collect { occurrences ->
+                    _uiState.value = _uiState.value.copy(todayOccurrences = occurrences)
                 }
             }
             launch {
@@ -169,6 +189,16 @@ class MedicationViewModel @Inject constructor(
         }
     }
 
+    fun confirmDose(occurrence: Occurrence) {
+        viewModelScope.launch {
+            if (confirmOccurrence(occurrence.id, actorId)) {
+                _uiState.value = _uiState.value.copy(error = null)
+            } else {
+                _uiState.value = _uiState.value.copy(error = "Esta toma ya no está pendiente.")
+            }
+        }
+    }
+
     fun delete(item: MedicationItem) {
         viewModelScope.launch {
             try {
@@ -197,6 +227,7 @@ data class EventEditor(
 
 data class CalendarUiState(
     val events: List<Event> = emptyList(),
+    val loaded: Boolean = false,
     val canSelfManage: Boolean = false,
     val editor: EventEditor? = null,
     val error: String? = null,
@@ -227,7 +258,9 @@ class CalendarViewModel @Inject constructor(
                 if (editable) "Familiar" else "Usuario",
             ).id
             launch {
-                observeEvents(ownerId!!).collect { _uiState.value = _uiState.value.copy(events = it) }
+                observeEvents(ownerId!!).collect { events ->
+                    _uiState.value = _uiState.value.copy(events = events.sortedBy { it.startAtEpochMillis }, loaded = true)
+                }
             }
             launch {
                 observePermissions(ownerId!!).collect { permissions ->

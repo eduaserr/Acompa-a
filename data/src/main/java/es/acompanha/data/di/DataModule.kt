@@ -13,6 +13,7 @@ import dagger.hilt.components.SingletonComponent
 import es.acompanha.data.local.AcompanhaDatabase
 import es.acompanha.data.local.dao.EventDao
 import es.acompanha.data.local.dao.AutonomyDao
+import es.acompanha.data.local.dao.ContactDao
 import es.acompanha.data.local.dao.FamilyLinkDao
 import es.acompanha.data.local.dao.FamilyDao
 import es.acompanha.data.local.dao.HistoryDao
@@ -23,6 +24,7 @@ import es.acompanha.data.local.dao.SyncQueueDao
 import es.acompanha.data.local.dao.UserDao
 import es.acompanha.data.repository.EventRepositoryImpl
 import es.acompanha.data.repository.AutonomyRepositoryImpl
+import es.acompanha.data.repository.ContactRepositoryImpl
 import es.acompanha.data.repository.FamilyLinkRepositoryImpl
 import es.acompanha.data.repository.FamilyRepositoryImpl
 import es.acompanha.data.repository.HistoryRepositoryImpl
@@ -33,6 +35,7 @@ import es.acompanha.data.repository.SyncQueueRepositoryImpl
 import es.acompanha.data.repository.UserRepositoryImpl
 import es.acompanha.domain.repository.EventRepository
 import es.acompanha.domain.repository.AutonomyRepository
+import es.acompanha.domain.repository.ContactRepository
 import es.acompanha.domain.repository.FamilyLinkRepository
 import es.acompanha.domain.repository.FamilyRepository
 import es.acompanha.domain.repository.HistoryRepository
@@ -49,6 +52,9 @@ import es.acompanha.domain.usecase.CreateFamilyLinkUseCase
 import es.acompanha.domain.usecase.ObserveFamilyLinkUseCase
 import es.acompanha.domain.usecase.RevokeFamilyLinkUseCase
 import es.acompanha.domain.usecase.CreateUserUseCase
+import es.acompanha.domain.usecase.ObserveContactsUseCase
+import es.acompanha.domain.usecase.UpsertContactUseCase
+import es.acompanha.domain.usecase.DeleteContactUseCase
 import es.acompanha.domain.usecase.DeleteEventUseCase
 import es.acompanha.domain.usecase.DeleteMedicationUseCase
 import es.acompanha.domain.usecase.DeleteReminderUseCase
@@ -58,6 +64,8 @@ import es.acompanha.domain.usecase.MarkOccurrenceDueUseCase
 import es.acompanha.domain.usecase.ObserveEventsUseCase
 import es.acompanha.domain.usecase.ObserveMedicationsUseCase
 import es.acompanha.domain.usecase.ObserveNextOccurrenceUseCase
+import es.acompanha.domain.usecase.ObserveUpcomingOccurrencesUseCase
+import es.acompanha.domain.usecase.SetOccurrenceNotificationUseCase
 import es.acompanha.domain.usecase.ObserveRemindersUseCase
 import es.acompanha.domain.usecase.ObserveTodayOccurrencesUseCase
 import es.acompanha.domain.usecase.ObserveUsersUseCase
@@ -102,6 +110,21 @@ object DatabaseModule {
         }
     }
 
+    private val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE occurrences ADD COLUMN notificationEnabled INTEGER NOT NULL DEFAULT 1")
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS contacts (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    phoneNumber TEXT NOT NULL,
+                    notes TEXT,
+                    createdAtEpochMillis INTEGER NOT NULL
+                )""".trimIndent(),
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AcompanhaDatabase =
@@ -109,7 +132,7 @@ object DatabaseModule {
             context,
             AcompanhaDatabase::class.java,
             "acompanha.db",
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 
@@ -123,6 +146,7 @@ object DatabaseModule {
     @Provides fun provideOccurrenceDao(db: AcompanhaDatabase): OccurrenceDao = db.occurrenceDao()
     @Provides fun provideHistoryDao(db: AcompanhaDatabase): HistoryDao = db.historyDao()
     @Provides fun provideSyncQueueDao(db: AcompanhaDatabase): SyncQueueDao = db.syncQueueDao()
+    @Provides fun provideContactDao(db: AcompanhaDatabase): ContactDao = db.contactDao()
 }
 
 @Module
@@ -140,6 +164,9 @@ abstract class RepositoryModule {
 
     @Binds @Singleton
     abstract fun bindAutonomyRepository(impl: AutonomyRepositoryImpl): AutonomyRepository
+
+    @Binds @Singleton
+    abstract fun bindContactRepository(impl: ContactRepositoryImpl): ContactRepository
 
     @Binds @Singleton
     abstract fun bindReminderRepository(impl: ReminderRepositoryImpl): ReminderRepository
@@ -163,6 +190,18 @@ abstract class RepositoryModule {
 @Module
 @InstallIn(SingletonComponent::class)
 object UseCaseModule {
+
+    @Provides
+    fun provideObserveContacts(repository: es.acompanha.domain.repository.ContactRepository) =
+        ObserveContactsUseCase(repository)
+
+    @Provides
+    fun provideUpsertContact(repository: es.acompanha.domain.repository.ContactRepository) =
+        UpsertContactUseCase(repository)
+
+    @Provides
+    fun provideDeleteContact(repository: es.acompanha.domain.repository.ContactRepository) =
+        DeleteContactUseCase(repository)
 
     @Provides
     fun provideObserveFamilyLink(repo: FamilyLinkRepository) = ObserveFamilyLinkUseCase(repo)
@@ -228,6 +267,16 @@ object UseCaseModule {
     fun provideObserveNext(
         occurrenceRepository: OccurrenceRepository,
     ) = ObserveNextOccurrenceUseCase(occurrenceRepository)
+
+    @Provides
+    fun provideObserveUpcoming(
+        occurrenceRepository: OccurrenceRepository,
+    ) = ObserveUpcomingOccurrencesUseCase(occurrenceRepository)
+
+    @Provides
+    fun provideSetOccurrenceNotification(
+        occurrenceRepository: OccurrenceRepository,
+    ) = SetOccurrenceNotificationUseCase(occurrenceRepository)
 
     @Provides
     fun provideConfirmOccurrence(

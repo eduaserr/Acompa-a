@@ -10,6 +10,11 @@ import es.acompanha.data.local.entity.UserEntity
 import es.acompanha.data.local.entity.EventEntity
 import es.acompanha.domain.model.RecurrenceType
 import es.acompanha.data.repository.ReminderRepositoryImpl
+import es.acompanha.data.repository.MedicationRepositoryImpl
+import es.acompanha.data.repository.EventRepositoryImpl
+import es.acompanha.domain.model.Medication
+import es.acompanha.domain.model.MedicationSchedule
+import es.acompanha.domain.model.Event
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -110,22 +115,27 @@ class ReminderDaoTest {
     @Test
     fun addedActivitiesRemainAvailableAfterReopeningSection() = runBlocking {
         database.userDao().upsert(UserEntity("elder", "Usuario", "ELDER", 1))
-        database.reminderDao().upsert(
-            ReminderEntity("r1", "elder", null, "Llamar", null, 3_000, "ONCE", 0, null, true, 1, 1, 1),
+        val reminderRepository = ReminderRepositoryImpl(database.reminderDao(), database, database.syncQueueDao())
+        val medicationRepository = MedicationRepositoryImpl(database.medicationDao(), database, database.syncQueueDao())
+        val eventRepository = EventRepositoryImpl(database.eventDao(), database, database.syncQueueDao())
+
+        reminderRepository.upsert(
+            es.acompanha.domain.model.Reminder("r1", "elder", null, "Llamar", null, 3_000, es.acompanha.domain.model.RecurrenceType.ONCE, 0, null, true, 1, 1, 1),
         )
-        database.medicationDao().upsert(
-            MedicationEntity("m1", "elder", null, "Vitamina", null, "Con agua", 20_000, null, true, 1, 1, 1),
+        medicationRepository.upsertMedication(
+            Medication("m1", "elder", null, "Vitamina", null, "Con agua", 20_000, null, true, 1, 1, 1),
         )
-        database.medicationDao().upsertSchedules(
-            listOf(MedicationScheduleEntity("ms1", "m1", 540, 127, true)),
+        medicationRepository.replaceSchedules(
+            "m1",
+            listOf(MedicationSchedule("ms1", "m1", 540, 127, true)),
         )
-        database.eventDao().upsert(
-            EventEntity("e1", "elder", null, "Visita", null, 4_000, null, "ONCE", 0, 30, true, 1, 1, 1),
+        eventRepository.upsert(
+            Event("e1", "elder", null, "Visita", null, 4_000, null, es.acompanha.domain.model.RecurrenceType.ONCE, 0, 30, true, 1, 1, 1),
         )
 
-        assertEquals(listOf("Llamar"), database.reminderDao().observeByOwner("elder").first().map { it.title })
-        assertEquals(listOf("Vitamina"), database.medicationDao().observeByOwner("elder").first().map { it.name })
-        assertEquals(listOf("Visita"), database.eventDao().observeByOwner("elder").first().map { it.title })
+        assertEquals(listOf("Llamar"), reminderRepository.observeReminders("elder").first().map { it.title })
+        assertEquals(listOf("Vitamina"), medicationRepository.observeMedications("elder").first().map { it.name })
+        assertEquals(listOf("Visita"), eventRepository.observeEvents("elder").first().map { it.title })
         assertEquals(listOf(540), database.medicationDao().getSchedules("m1").map { it.timeMinutesFromMidnight })
     }
 

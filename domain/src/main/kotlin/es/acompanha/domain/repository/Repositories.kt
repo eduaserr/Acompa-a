@@ -14,6 +14,7 @@ import es.acompanha.domain.model.SelfManagementPermissions
 import es.acompanha.domain.model.SyncOperation
 import es.acompanha.domain.model.SyncQueueItem
 import es.acompanha.domain.model.User
+import es.acompanha.domain.model.Contact
 import kotlinx.coroutines.flow.Flow
 
 interface UserRepository {
@@ -62,12 +63,14 @@ interface EventRepository {
 interface OccurrenceRepository {
     fun observeForDay(ownerUserId: String, dayStartMillis: Long, dayEndMillis: Long): Flow<List<Occurrence>>
     fun observeNext(ownerUserId: String, fromEpochMillis: Long): Flow<Occurrence?>
+    fun observeUpcoming(ownerUserId: String, fromEpochMillis: Long): Flow<List<Occurrence>>
     suspend fun getOccurrence(id: String): Occurrence?
     suspend fun getSchedulable(fromEpochMillis: Long): List<Occurrence>
     suspend fun getOpenBySource(sourceId: String): List<Occurrence>
     suspend fun upsert(occurrence: Occurrence)
     suspend fun upsertAll(occurrences: List<Occurrence>)
     suspend fun updateStatus(id: String, status: OccurrenceStatus, completedAtEpochMillis: Long? = null)
+    suspend fun setNotificationEnabled(id: String, enabled: Boolean)
     suspend fun deleteBySource(sourceId: String)
     suspend fun deleteOpenBySource(sourceId: String, fromEpochMillis: Long)
 }
@@ -86,6 +89,12 @@ interface FamilyLinkRepository {
 
 interface SyncTransport {
     suspend fun push(entityType: String, entityId: String, operation: SyncOperation, payloadJson: String): Result<Unit>
+}
+
+interface ContactRepository {
+    fun observeContacts(): Flow<List<Contact>>
+    suspend fun upsert(contact: Contact)
+    suspend fun delete(id: String)
 }
 
 interface SyncQueueRepository {

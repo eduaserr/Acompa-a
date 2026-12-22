@@ -85,6 +85,13 @@ private class FakeOccurrenceRepository : OccurrenceRepository {
     override fun observeNext(ownerUserId: String, fromEpochMillis: Long): Flow<Occurrence?> =
         flowOf(store.values.minByOrNull { it.scheduledAtEpochMillis })
 
+    override fun observeUpcoming(ownerUserId: String, fromEpochMillis: Long): Flow<List<Occurrence>> =
+        flowOf(store.values.filter { it.scheduledAtEpochMillis >= fromEpochMillis }.toList())
+
+    override suspend fun setNotificationEnabled(id: String, enabled: Boolean) {
+        store[id] = store.getValue(id).copy(notificationEnabled = enabled)
+    }
+
     override suspend fun getOccurrence(id: String): Occurrence? = store[id]
 
     override suspend fun getSchedulable(fromEpochMillis: Long): List<Occurrence> =

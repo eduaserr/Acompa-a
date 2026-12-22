@@ -54,6 +54,7 @@ class ReminderScheduler @Inject constructor(
     }
 
     fun schedule(occurrence: Occurrence) {
+        if (!occurrence.notificationEnabled) return
         val triggerAt = occurrence.snoozedUntilEpochMillis
             ?: occurrence.scheduledAtEpochMillis
         if (triggerAt <= System.currentTimeMillis()) return

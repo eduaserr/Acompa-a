@@ -13,6 +13,7 @@ import es.acompanha.data.local.entity.ReminderEntity
 import es.acompanha.data.local.entity.ReminderHistoryEntity
 import es.acompanha.data.local.entity.SyncQueueEntity
 import es.acompanha.data.local.entity.UserEntity
+import es.acompanha.data.local.entity.ContactEntity
 import es.acompanha.domain.model.Event
 import es.acompanha.domain.model.SelfManagementPermissions
 import es.acompanha.domain.model.FamilyLink
@@ -31,6 +32,7 @@ import es.acompanha.domain.model.ReminderHistoryEntry
 import es.acompanha.domain.model.SyncOperation
 import es.acompanha.domain.model.SyncQueueItem
 import es.acompanha.domain.model.User
+import es.acompanha.domain.model.Contact
 
 fun UserEntity.toDomain() = User(
     id = id,
@@ -241,7 +243,24 @@ fun Occurrence.toEntity() = OccurrenceEntity(
     status = status.name,
     snoozedUntilEpochMillis = snoozedUntilEpochMillis,
     completedAtEpochMillis = completedAtEpochMillis,
+    notificationEnabled = notificationEnabled,
     notes = notes,
+)
+
+fun ContactEntity.toDomain() = Contact(
+    id = id,
+    name = name,
+    phoneNumber = phoneNumber,
+    notes = notes,
+    createdAtEpochMillis = createdAtEpochMillis,
+)
+
+fun Contact.toEntity() = ContactEntity(
+    id = id,
+    name = name,
+    phoneNumber = phoneNumber,
+    notes = notes,
+    createdAtEpochMillis = createdAtEpochMillis,
 )
 
 fun ReminderHistoryEntity.toDomain() = ReminderHistoryEntry(

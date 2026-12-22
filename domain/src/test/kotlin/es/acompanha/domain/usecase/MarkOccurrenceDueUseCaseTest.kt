@@ -87,6 +87,12 @@ private class DueOccurrenceRepository(
 
     override fun observeNext(ownerUserId: String, fromEpochMillis: Long): Flow<Occurrence?> = emptyFlow()
 
+    override fun observeUpcoming(ownerUserId: String, fromEpochMillis: Long): Flow<List<Occurrence>> = emptyFlow()
+
+    override suspend fun setNotificationEnabled(id: String, enabled: Boolean) {
+        occurrence = occurrence.copy(notificationEnabled = enabled)
+    }
+
     override suspend fun getOccurrence(id: String): Occurrence? = occurrence.takeIf { it.id == id }
 
     override suspend fun getSchedulable(fromEpochMillis: Long): List<Occurrence> = emptyList()

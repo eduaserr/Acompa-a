@@ -5,6 +5,9 @@ sealed interface VoiceCommand {
     data object NextActivity : VoiceCommand
     data object ConfirmMedication : VoiceCommand
     data class Snooze(val minutes: Int) : VoiceCommand
+    data class CreateEvent(val title: String) : VoiceCommand
+    data class CreateMedication(val name: String) : VoiceCommand
+    data object ConfirmPending : VoiceCommand
     data class Unknown(val transcript: String) : VoiceCommand
 }
 
@@ -31,6 +34,20 @@ class VoiceCommandParser {
         if (snoozeMatch != null) {
             val minutes = snoozeMatch.groupValues[1].toIntOrNull()
             if (minutes != null && minutes in 1..120) return VoiceCommand.Snooze(minutes)
+        }
+        if (text == "confirmar" || text.startsWith("sí confirma") || text.startsWith("si confirma") ||
+            text == "confirmo" || text == "adelante") {
+            return VoiceCommand.ConfirmPending
+        }
+        val medicationMatch = Regex("(?:añade|agrega|programa|crea).*?(?:medicamento|medicina).*?(?:llamado|nombre)?\\s*[,:]?\\s*(.+?)\\s*(?:mañana|hoy|a las|todos los)?").find(text)
+        if (medicationMatch != null) {
+            val name = medicationMatch.groupValues[1].trim().replace(Regex("[.,;]$"), "")
+            if (name.isNotBlank()) return VoiceCommand.CreateMedication(name)
+        }
+        val eventMatch = Regex("(?:añade|agrega|programa|crea).*?(?:evento|cita|visita|actividad).*?(?:llamada|llamado|nombre)?\\s*[,:]?\\s*(.+?)\\s*(?:mañana|hoy|a las|todos los)?").find(text)
+        if (eventMatch != null) {
+            val title = eventMatch.groupValues[1].trim().replace(Regex("[.,;]$"), "")
+            if (title.isNotBlank()) return VoiceCommand.CreateEvent(title)
         }
         if (text.contains("diez minutos") || text.contains("10 minutos")) {
             return VoiceCommand.Snooze(10)

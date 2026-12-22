@@ -135,6 +135,7 @@ data class Occurrence(
     val status: OccurrenceStatus,
     val snoozedUntilEpochMillis: Long?,
     val completedAtEpochMillis: Long?,
+    val notificationEnabled: Boolean = true,
     val notes: String?,
 )
 
@@ -146,6 +147,14 @@ data class ReminderHistoryEntry(
     val action: HistoryAction,
     val actorUserId: String?,
     val detail: String?,
+    val createdAtEpochMillis: Long,
+)
+
+data class Contact(
+    val id: String,
+    val name: String,
+    val phoneNumber: String,
+    val notes: String?,
     val createdAtEpochMillis: Long,
 )
 

@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import es.acompanha.data.local.dao.EventDao
 import es.acompanha.data.local.dao.AutonomyDao
+import es.acompanha.data.local.dao.ContactDao
 import es.acompanha.data.local.dao.FamilyLinkDao
 import es.acompanha.data.local.dao.FamilyDao
 import es.acompanha.data.local.dao.HistoryDao
@@ -14,6 +15,7 @@ import es.acompanha.data.local.dao.SyncQueueDao
 import es.acompanha.data.local.dao.UserDao
 import es.acompanha.data.local.entity.EventEntity
 import es.acompanha.data.local.entity.AutonomyPermissionsEntity
+import es.acompanha.data.local.entity.ContactEntity
 import es.acompanha.data.local.entity.FamilyLinkEntity
 import es.acompanha.data.local.entity.FamilyGroupEntity
 import es.acompanha.data.local.entity.GroupMemberEntity
@@ -39,8 +41,9 @@ import es.acompanha.data.local.entity.UserEntity
         OccurrenceEntity::class,
         ReminderHistoryEntity::class,
         SyncQueueEntity::class,
+        ContactEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AcompanhaDatabase : RoomDatabase() {
@@ -54,4 +57,5 @@ abstract class AcompanhaDatabase : RoomDatabase() {
     abstract fun occurrenceDao(): OccurrenceDao
     abstract fun historyDao(): HistoryDao
     abstract fun syncQueueDao(): SyncQueueDao
+    abstract fun contactDao(): ContactDao
 }

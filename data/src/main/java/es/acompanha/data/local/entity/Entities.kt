@@ -187,7 +187,17 @@ data class OccurrenceEntity(
     val status: String,
     val snoozedUntilEpochMillis: Long?,
     val completedAtEpochMillis: Long?,
+    @ColumnInfo(defaultValue = "1") val notificationEnabled: Boolean = true,
     val notes: String?,
+)
+
+@Entity(tableName = "contacts")
+data class ContactEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val phoneNumber: String,
+    val notes: String?,
+    val createdAtEpochMillis: Long,
 )
 
 @Entity(tableName = "reminder_history")
