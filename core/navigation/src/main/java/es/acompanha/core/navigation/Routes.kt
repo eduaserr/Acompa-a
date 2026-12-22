@@ -14,6 +14,7 @@ object Routes {
     const val MEDICATIONS = "medications/{editable}"
     const val CALENDAR = "calendar/{editable}"
     const val HISTORY = "history"
+    const val VOICE = "voice"
 
     const val PLACEHOLDER_WITH_TITLE = "placeholder/{title}"
 

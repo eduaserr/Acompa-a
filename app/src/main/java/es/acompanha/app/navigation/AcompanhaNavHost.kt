@@ -16,6 +16,7 @@ import es.acompanha.feature.family.FamilyHomeRoute
 import es.acompanha.feature.activities.CalendarManagementRoute
 import es.acompanha.feature.activities.HistoryRoute
 import es.acompanha.feature.activities.MedicationManagementRoute
+import es.acompanha.feature.voice.VoiceRoute
 import es.acompanha.feature.home.ElderHomeRoute
 import es.acompanha.feature.reminders.ReminderManagementRoute
 
@@ -53,7 +54,7 @@ fun AcompanhaNavHost(
                     navController.navigate(Routes.calendar(editable = false))
                 },
                 onOpenVoice = {
-                    navController.navigate(Routes.placeholder("Hablar"))
+                    navController.navigate(Routes.VOICE)
                 },
                 onChangeRole = {
                     navController.navigate(Routes.ROLE_SELECT) {
@@ -116,6 +117,10 @@ fun AcompanhaNavHost(
 
         composable(Routes.HISTORY) {
             HistoryRoute(onBack = { navController.popBackStack() })
+        }
+
+        composable(Routes.VOICE) {
+            VoiceRoute(onBack = { navController.popBackStack() })
         }
 
         composable(
